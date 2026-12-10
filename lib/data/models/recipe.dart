@@ -1,3 +1,57 @@
+/// Einheit für „Ergibt“ eines Rezepts.
+enum YieldUnit {
+  portions('Portion', 'Portionen'),
+  pieces('Stück', 'Stück'),
+  cakes('Kuchen', 'Kuchen');
+
+  const YieldUnit(this.singular, this.plural);
+
+  final String singular;
+  final String plural;
+
+  static YieldUnit fromKey(String? key) => YieldUnit.values.firstWhere(
+    (unit) => unit.name == key,
+    orElse: () => YieldUnit.portions,
+  );
+
+  /// Text wie „4 Portionen“, „1 Portion“ oder „12 Stück“.
+  String format(int count) => '$count ${count == 1 ? singular : plural}';
+}
+
+/// Eine Zeile der Zutatenliste: entweder eine Zutat (z. B. „250 g Mehl“)
+/// oder eine Zwischenüberschrift (z. B. „Für den Teig“).
+///
+/// Zwischenüberschriften gliedern nur die Anzeige. Skalierung, Vorrats-
+/// abgleich und Einkauf berücksichtigen ausschließlich Zutaten.
+class IngredientEntry {
+  const IngredientEntry.item(this.text) : isHeading = false;
+  const IngredientEntry.heading(this.text) : isHeading = true;
+
+  final String text;
+  final bool isHeading;
+
+  @override
+  bool operator ==(Object other) =>
+      other is IngredientEntry &&
+      other.text == text &&
+      other.isHeading == isHeading;
+
+  @override
+  int get hashCode => Object.hash(text, isHeading);
+
+  @override
+  String toString() => isHeading ? '## $text' : text;
+}
+
+/// Zutaten einer Gruppe; [title] ist `null` für Zutaten vor der ersten
+/// Zwischenüberschrift.
+class IngredientGroup {
+  const IngredientGroup(this.title, this.lines);
+
+  final String? title;
+  final List<String> lines;
+}
+
 /// Ein Rezept mit Zutaten als Textzeilen (z. B. „250 g Mehl").
 class Recipe {
   const Recipe({
@@ -7,7 +61,8 @@ class Recipe {
     required this.ingredients,
     required this.steps,
     required this.minutes,
-    required this.servings,
+    required this.yieldCount,
+    required this.yieldUnit,
     required this.folderIds,
     required this.favorite,
   });
@@ -15,12 +70,46 @@ class Recipe {
   final String id;
   final String title;
   final String description;
-  final List<String> ingredients;
+  final List<IngredientEntry> ingredients;
   final List<String> steps;
   final int minutes;
-  final int servings;
+
+  /// Menge, die das Rezept ergibt – Grundlage der Skalierung.
+  final int yieldCount;
+  final YieldUnit yieldUnit;
   final List<String> folderIds;
   final bool favorite;
+
+  /// Nur die Zutatenzeilen, ohne Zwischenüberschriften.
+  List<String> get ingredientLines => [
+    for (final entry in ingredients)
+      if (!entry.isHeading) entry.text,
+  ];
+
+  /// Zutaten nach Zwischenüberschriften gruppiert; leere Gruppen entfallen.
+  List<IngredientGroup> get ingredientGroups {
+    final groups = <IngredientGroup>[];
+    String? title;
+    var lines = <String>[];
+    void close() {
+      if (lines.isNotEmpty) groups.add(IngredientGroup(title, lines));
+    }
+
+    for (final entry in ingredients) {
+      if (entry.isHeading) {
+        close();
+        title = entry.text;
+        lines = [];
+      } else {
+        lines.add(entry.text);
+      }
+    }
+    close();
+    return groups;
+  }
+
+  /// „Ergibt“ als Text, z. B. „4 Portionen“.
+  String get yieldText => yieldUnit.format(yieldCount);
 
   Recipe copyWith({List<String>? folderIds, bool? favorite}) => Recipe(
     id: id,
@@ -29,7 +118,8 @@ class Recipe {
     ingredients: ingredients,
     steps: steps,
     minutes: minutes,
-    servings: servings,
+    yieldCount: yieldCount,
+    yieldUnit: yieldUnit,
     folderIds: folderIds ?? this.folderIds,
     favorite: favorite ?? this.favorite,
   );

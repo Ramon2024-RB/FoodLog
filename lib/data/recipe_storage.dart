@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:sqlite3/sqlite3.dart' as sqlite;
+
 import 'app_database.dart';
 import 'models/recipe.dart';
 
@@ -55,27 +57,45 @@ class RecipeStorage {
   List<Recipe> getRecipes() {
     return _app.db
         .select('SELECT * FROM recipes ORDER BY title COLLATE NOCASE')
-        .map(
-          (row) => Recipe(
-            id: row['id'] as String,
-            title: row['title'] as String,
-            description: row['description'] as String,
-            ingredients: List<String>.from(
-              jsonDecode(row['ingredients'] as String) as List,
-            ),
-            steps: List<String>.from(
-              jsonDecode(row['steps'] as String) as List,
-            ),
-            minutes: row['minutes'] as int,
-            servings: row['servings'] as int,
-            folderIds: List<String>.from(
-              jsonDecode(row['folder_ids'] as String) as List,
-            ),
-            favorite: (row['favorite'] as int) == 1,
-          ),
-        )
+        .map(_recipeFromRow)
         .toList();
   }
+
+  /// Rezept mit [id] oder `null`, wenn es nicht (mehr) existiert.
+  Recipe? getRecipe(String id) {
+    final rows = _app.db.select('SELECT * FROM recipes WHERE id = ?', [id]);
+    return rows.isEmpty ? null : _recipeFromRow(rows.first);
+  }
+
+  static Recipe _recipeFromRow(sqlite.Row row) => Recipe(
+    id: row['id'] as String,
+    title: row['title'] as String,
+    description: row['description'] as String,
+    ingredients: decodeIngredients(row['ingredients'] as String),
+    steps: List<String>.from(jsonDecode(row['steps'] as String) as List),
+    minutes: row['minutes'] as int,
+    yieldCount: row['yield_count'] as int,
+    yieldUnit: YieldUnit.fromKey(row['yield_unit'] as String?),
+    folderIds: List<String>.from(
+      jsonDecode(row['folder_ids'] as String) as List,
+    ),
+    favorite: (row['favorite'] as int) == 1,
+  );
+
+  /// Zutatenliste aus JSON: Text = Zutat, `{"heading": …}` = Zwischen-
+  /// überschrift.
+  static List<IngredientEntry> decodeIngredients(String json) => [
+    for (final value in jsonDecode(json) as List)
+      if (value is Map)
+        IngredientEntry.heading(value['heading'] as String)
+      else
+        IngredientEntry.item(value as String),
+  ];
+
+  static String encodeIngredients(List<IngredientEntry> entries) => jsonEncode([
+    for (final entry in entries)
+      if (entry.isHeading) {'heading': entry.text} else entry.text,
+  ]);
 
   void saveFolder(RecipeFolder folder) {
     _app.db.execute(
@@ -133,17 +153,18 @@ class RecipeStorage {
       '''
       INSERT OR REPLACE INTO recipes
       (id, title, description, ingredients, steps,
-       minutes, servings, folder_ids, favorite)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       minutes, yield_count, yield_unit, folder_ids, favorite)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ''',
       [
         recipe.id,
         recipe.title,
         recipe.description,
-        jsonEncode(recipe.ingredients),
+        encodeIngredients(recipe.ingredients),
         jsonEncode(recipe.steps),
         recipe.minutes,
-        recipe.servings,
+        recipe.yieldCount,
+        recipe.yieldUnit.name,
         jsonEncode(recipe.folderIds),
         recipe.favorite ? 1 : 0,
       ],
@@ -199,12 +220,17 @@ class RecipeStorage {
   }
 
   /// Löscht ein Rezept samt Fotos in einer Transaktion; die Fotodateien
-  /// werden danach entfernt.
+  /// werden danach entfernt. Einträge im Essensplan bleiben mit ihrem
+  /// gespeicherten Titel lesbar.
   Future<void> deleteRecipe(String id) async {
     final paths = _app.transaction(() {
       final photoPaths = getPhotos(id).map((photo) => photo.path).toList();
       _app.db.execute('DELETE FROM recipe_photos WHERE recipe_id = ?', [id]);
       _app.db.execute('DELETE FROM recipes WHERE id = ?', [id]);
+      _app.db.execute(
+        'UPDATE meal_plan SET recipe_id = NULL WHERE recipe_id = ?',
+        [id],
+      );
       return photoPaths;
     });
     await deletePhotoFiles(paths);

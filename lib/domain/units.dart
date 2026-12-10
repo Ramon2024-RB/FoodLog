@@ -123,7 +123,8 @@ abstract final class Units {
   };
 
   /// Vereinfacht Text für Vergleiche: Kleinschreibung, Umlaute ausgeschrieben,
-  /// Satzzeichen entfernt.
+  /// Akzente entfernt („Crème fraîche“ → „creme fraiche“), Satzzeichen
+  /// entfernt.
   static String simplify(String text) => text
       .trim()
       .toLowerCase()
@@ -131,6 +132,12 @@ abstract final class Units {
       .replaceAll('ö', 'oe')
       .replaceAll('ü', 'ue')
       .replaceAll('ß', 'ss')
+      .replaceAll(RegExp('[éèêë]'), 'e')
+      .replaceAll(RegExp('[áàâ]'), 'a')
+      .replaceAll(RegExp('[íìîï]'), 'i')
+      .replaceAll(RegExp('[óòô]'), 'o')
+      .replaceAll(RegExp('[úùû]'), 'u')
+      .replaceAll('ç', 'c')
       .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();

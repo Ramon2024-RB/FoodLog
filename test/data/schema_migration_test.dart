@@ -62,6 +62,35 @@ void _createLegacyFiles(String directory, {required String photoPath}) {
   pantry.close();
 }
 
+/// Schema der Version 1: die Tabellen aus 0.9 in einer Datei.
+void _createVersion1(Database db) {
+  for (final statement in _version1Tables) {
+    db.execute(statement);
+  }
+  db.execute('PRAGMA user_version = 1');
+}
+
+const _version1Tables = [
+  'CREATE TABLE recipe_folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, '
+      'parent_id TEXT)',
+  'CREATE TABLE recipes (id TEXT PRIMARY KEY, title TEXT NOT NULL, '
+      'description TEXT NOT NULL, ingredients TEXT NOT NULL, '
+      'steps TEXT NOT NULL, minutes INTEGER NOT NULL, '
+      'servings INTEGER NOT NULL, folder_ids TEXT NOT NULL, '
+      'favorite INTEGER NOT NULL DEFAULT 0)',
+  'CREATE TABLE recipe_photos (id TEXT PRIMARY KEY, recipe_id TEXT NOT NULL, '
+      'file_path TEXT NOT NULL, step_index INTEGER, '
+      'position INTEGER NOT NULL DEFAULT 0)',
+  'CREATE TABLE pantry_items (id TEXT PRIMARY KEY, name TEXT NOT NULL, '
+      'quantity REAL NOT NULL, unit TEXT NOT NULL, category TEXT NOT NULL, '
+      "location TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', "
+      'best_before TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)',
+  'CREATE TABLE shopping_items (id TEXT PRIMARY KEY, name TEXT NOT NULL, '
+      'quantity REAL NOT NULL, unit TEXT NOT NULL, '
+      'completed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, '
+      'updated_at TEXT NOT NULL)',
+];
+
 void main() {
   late Directory directory;
 
@@ -78,7 +107,7 @@ void main() {
       DatabaseSchema.versionOf(database.db),
       DatabaseSchema.currentVersion,
     );
-    expect(DatabaseSchema.currentVersion, 2);
+    expect(DatabaseSchema.currentVersion, 3);
   });
 
   test('Altdaten aus beiden Dateien werden vollständig übernommen', () async {
@@ -97,7 +126,7 @@ void main() {
     expect(recipe['favorite'], 1);
     final item = db.select('SELECT * FROM pantry_items').single;
     expect(item['quantity'], 1.5);
-    expect(item['best_before'], '2026-12-24');
+    expect(item['expiry_date'], '2026-12-24');
     expect(db.select('SELECT * FROM shopping_items').single['name'], 'Butter');
 
     // Absolute Fotopfade aus 0.x werden auf den relativen Teil gekürzt.
@@ -111,7 +140,7 @@ void main() {
       storage.photoFile(cover).path,
       p.join(directory.path, 'recipe_photos', '123.jpg'),
     );
-    expect(storage.getRecipes().single.ingredients, [
+    expect(storage.getRecipes().single.ingredientLines, [
       '250 g Mehl',
       '1/2 TL Salz',
     ]);
@@ -142,10 +171,7 @@ void main() {
   test('Migration von Version 1 kürzt nur absolute Fotopfade', () {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
-    db.execute('PRAGMA user_version = 0');
-    // Version 1 herstellen, ohne die Fotopfad-Migration auszuführen.
-    DatabaseSchema.migrate(db);
-    db.execute('PRAGMA user_version = 1');
+    _createVersion1(db);
     db.execute(
       "INSERT INTO recipe_photos VALUES "
       "('a', 'r', '/private/var/x/Documents/recipe_photos/a.jpg', NULL, 0), "
@@ -162,7 +188,82 @@ void main() {
       'recipe_photos/b.jpg',
       'recipe_photos/c.heic',
     ]);
-    expect(DatabaseSchema.versionOf(db), 2);
+    expect(DatabaseSchema.versionOf(db), 3);
+  });
+
+  test('Migration auf Version 3 übernimmt Vorrat, Einkauf und Rezepte', () {
+    final db = sqlite3.openInMemory();
+    addTearDown(db.close);
+    _createVersion1(db);
+    db.execute('PRAGMA user_version = 2');
+    db.execute(
+      "INSERT INTO pantry_items VALUES "
+      "('p1', 'Milch', 1.5, 'l', 'Milchprodukte & Eier', 'Kühlschrank', '', "
+      "'2026-12-24', '2026-11-01T10:00:00.000', '2026-11-01T10:00:00.000'), "
+      "('p2', 'Spaghetti', 500, 'g', 'Sonstiges', 'Vorratsschrank', '', NULL, "
+      "'2026-11-01T10:00:00.000', '2026-11-01T10:00:00.000'), "
+      "('p3', 'Hafermix', 1, 'Packung', 'Sonstiges', 'Vorratsschrank', '', "
+      "NULL, '2026-11-01T10:00:00.000', '2026-11-01T10:00:00.000')",
+    );
+    db.execute(
+      "INSERT INTO shopping_items VALUES "
+      "('s1', 'Tomaten', 3, 'Stück', 0, '2026-11-01T10:00:00.000', "
+      "'2026-11-01T10:00:00.000'), "
+      "('s2', 'Hafermix', 1, 'Packung', 0, '2026-11-01T10:00:00.000', "
+      "'2026-11-01T10:00:00.000')",
+    );
+    db.execute(
+      "INSERT INTO recipes VALUES ('r1', 'Kuchen', '', "
+      '\'["Für den Teig:","250 g Mehl","Für die Füllung","500 g Quark",'
+      '"Salz und Pfeffer"]\', \'[]\', 60, 12, \'[]\', 0)',
+    );
+
+    DatabaseSchema.migrate(db);
+
+    expect(DatabaseSchema.versionOf(db), 3);
+    final pantry = {
+      for (final row in db.select('SELECT * FROM pantry_items')) row['id']: row,
+    };
+    expect(pantry['p1']!['department'], 'chilled');
+    expect(pantry['p1']!['date_kind'], 'bestBefore');
+    expect(pantry['p1']!['expiry_date'], '2026-12-24');
+    expect(pantry['p1']!['restock_quantity'], 1.5);
+    expect(pantry['p1']!['staple'], 0);
+    expect(pantry['p2']!['department'], 'pantry');
+    expect(pantry['p2']!['date_kind'], 'none');
+    expect(pantry['p3']!['department'], 'other');
+
+    final shopping = {
+      for (final row in db.select('SELECT * FROM shopping_items'))
+        row['id']: row['department'],
+    };
+    expect(shopping, {'s1': 'produce', 's2': 'other'});
+
+    final recipe = db.select('SELECT * FROM recipes').single;
+    expect(recipe['yield_count'], 12);
+    expect(recipe['yield_unit'], 'portions');
+    final entries = RecipeStorage.decodeIngredients(
+      recipe['ingredients'] as String,
+    );
+    expect(entries.where((e) => e.isHeading).map((e) => e.text), [
+      'Für den Teig',
+      'Für die Füllung',
+    ]);
+    expect(entries.where((e) => !e.isHeading).map((e) => e.text), [
+      '250 g Mehl',
+      '500 g Quark',
+      'Salz und Pfeffer',
+    ]);
+    expect(db.select('SELECT * FROM meal_plan'), isEmpty);
+    expect(db.select('SELECT * FROM item_departments'), isEmpty);
+  });
+
+  test('Überschriften-Erkennung für Altdaten', () {
+    expect(DatabaseSchema.looksLikeHeading('Teig:'), isTrue);
+    expect(DatabaseSchema.looksLikeHeading('Für das Topping'), isTrue);
+    expect(DatabaseSchema.looksLikeHeading('Salz'), isFalse);
+    expect(DatabaseSchema.looksLikeHeading('2 EL Zucker:'), isFalse);
+    expect(DatabaseSchema.looksLikeHeading('Für'), isFalse);
   });
 
   test('Datenbank aus neuerer App-Version wird nicht verändert', () {

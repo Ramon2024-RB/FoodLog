@@ -1,14 +1,17 @@
-import 'dart:io';
-
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/recipe.dart';
 import '../../data/recipe_storage.dart';
 import '../../domain/quantity.dart';
+import 'recipe_detail_sheet.dart';
 
 class _IngredientEntry {
-  _IngredientEntry(this.amount, this.unit, this.name);
+  _IngredientEntry(this.amount, this.unit, this.name) : isHeading = false;
+  _IngredientEntry.heading(this.name)
+    : amount = '',
+      unit = '',
+      isHeading = true;
   final String id =
       DateTime.now().microsecondsSinceEpoch.toString() +
       _nextEntryId().toString();
@@ -16,21 +19,29 @@ class _IngredientEntry {
   String unit;
   String name;
 
+  /// Zwischenüberschrift wie „Für den Teig“ statt einer Zutat.
+  final bool isHeading;
+
   static int _counter = 0;
   static int _nextEntryId() => _counter++;
 
   // Gespeicherte Zeile für den Editor wieder in Menge, Einheit und Zutat
   // zerlegen – mit demselben Parser wie Skalierung und Vorratsabgleich.
-  factory _IngredientEntry.fromText(String text) {
-    final line = Quantities.parseLine(text);
+  factory _IngredientEntry.fromEntry(IngredientEntry entry) {
+    if (entry.isHeading) return _IngredientEntry.heading(entry.text);
+    final line = Quantities.parseLine(entry.text);
     return _IngredientEntry(line.amountText, line.unit ?? '', line.name);
   }
 
-  String get storedText => [
-    amount.trim(),
-    unit.trim(),
-    name.trim(),
-  ].where((part) => part.isNotEmpty).join(' ');
+  IngredientEntry get stored => isHeading
+      ? IngredientEntry.heading(name.trim())
+      : IngredientEntry.item(
+          [
+            amount.trim(),
+            unit.trim(),
+            name.trim(),
+          ].where((part) => part.isNotEmpty).join(' '),
+        );
 }
 
 class _StepEntry {
@@ -39,24 +50,6 @@ class _StepEntry {
   String text;
   static int _counter = 0;
   static int _nextId() => _counter++;
-}
-
-Widget _photoPreview(File file, {double height = 120}) {
-  return ClipRRect(
-    borderRadius: BorderRadius.circular(12),
-    child: Image.file(
-      file,
-      height: height,
-      width: double.infinity,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) => Container(
-        height: height,
-        color: Colors.black12,
-        alignment: Alignment.center,
-        child: const Icon(Icons.broken_image_outlined),
-      ),
-    ),
-  );
 }
 
 class RecipesPage extends StatefulWidget {
@@ -381,9 +374,10 @@ class _RecipesPageState extends State<RecipesPage> {
     String title = existing?.title ?? '';
     String description = existing?.description ?? '';
     String minutes = '${existing?.minutes ?? 30}';
-    String servings = '${existing?.servings ?? 2}';
-    final ingredients = (existing?.ingredients ?? <String>[])
-        .map(_IngredientEntry.fromText)
+    String servings = '${existing?.yieldCount ?? 2}';
+    var yieldUnit = existing?.yieldUnit ?? YieldUnit.portions;
+    final ingredients = (existing?.ingredients ?? <IngredientEntry>[])
+        .map(_IngredientEntry.fromEntry)
         .toList();
     final steps = (existing?.steps ?? <String>[]).map(_StepEntry.new).toList();
     if (ingredients.isEmpty) ingredients.add(_IngredientEntry('', '', ''));
@@ -512,7 +506,7 @@ class _RecipesPageState extends State<RecipesPage> {
                           onChanged: (value) => servings = value,
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
-                            labelText: 'Portionen',
+                            labelText: 'Ergibt',
                             border: OutlineInputBorder(),
                           ),
                           validator: (value) {
@@ -522,6 +516,16 @@ class _RecipesPageState extends State<RecipesPage> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  SegmentedButton<YieldUnit>(
+                    segments: [
+                      for (final unit in YieldUnit.values)
+                        ButtonSegment(value: unit, label: Text(unit.plural)),
+                    ],
+                    selected: {yieldUnit},
+                    onSelectionChanged: (value) =>
+                        updateSheet(() => yieldUnit = value.first),
                   ),
                   const SizedBox(height: 22),
                   Text(
@@ -538,7 +542,7 @@ class _RecipesPageState extends State<RecipesPage> {
                       .map(
                         (photo) => Column(
                           children: [
-                            _photoPreview(
+                            recipePhotoPreview(
                               storage.photoFile(photo),
                               height: 170,
                             ),
@@ -566,7 +570,7 @@ class _RecipesPageState extends State<RecipesPage> {
                           child: Row(
                             children: [
                               Expanded(
-                                child: _photoPreview(
+                                child: recipePhotoPreview(
                                   storage.photoFile(photo),
                                   height: 95,
                                 ),
@@ -595,71 +599,116 @@ class _RecipesPageState extends State<RecipesPage> {
                   const Text('Menge, Einheit und Zutat getrennt eintragen.'),
                   const SizedBox(height: 12),
                   ...ingredients.map(
-                    (ingredient) => Padding(
-                      key: ValueKey(ingredient.id),
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                flex: 2,
-                                child: TextFormField(
-                                  initialValue: ingredient.amount,
-                                  onChanged: (v) => ingredient.amount = v,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Menge',
-                                    hintText: '250',
-                                    border: OutlineInputBorder(),
+                    (ingredient) => ingredient.isHeading
+                        ? Padding(
+                            key: ValueKey(ingredient.id),
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: TextFormField(
+                                    initialValue: ingredient.name,
+                                    onChanged: (v) => ingredient.name = v,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Zwischenüberschrift',
+                                      hintText: 'z. B. Für den Teig',
+                                      border: OutlineInputBorder(),
+                                    ),
                                   ),
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                        decimal: true,
+                                ),
+                                IconButton(
+                                  tooltip: 'Zwischenüberschrift entfernen',
+                                  icon: const Icon(Icons.remove_circle_outline),
+                                  onPressed: () => updateSheet(
+                                    () => ingredients.remove(ingredient),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : Padding(
+                            key: ValueKey(ingredient.id),
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 2,
+                                      child: TextFormField(
+                                        initialValue: ingredient.amount,
+                                        onChanged: (v) => ingredient.amount = v,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Menge',
+                                          hintText: '250',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                        keyboardType:
+                                            const TextInputType.numberWithOptions(
+                                              decimal: true,
+                                            ),
                                       ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      flex: 2,
+                                      child: TextFormField(
+                                        initialValue: ingredient.unit,
+                                        onChanged: (v) => ingredient.unit = v,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Einheit',
+                                          hintText: 'g',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'Zutat entfernen',
+                                      icon: const Icon(
+                                        Icons.remove_circle_outline,
+                                      ),
+                                      onPressed: () => updateSheet(
+                                        () => ingredients.remove(ingredient),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                flex: 2,
-                                child: TextFormField(
-                                  initialValue: ingredient.unit,
-                                  onChanged: (v) => ingredient.unit = v,
+                                const SizedBox(height: 8),
+                                TextFormField(
+                                  initialValue: ingredient.name,
+                                  onChanged: (v) => ingredient.name = v,
                                   decoration: const InputDecoration(
-                                    labelText: 'Einheit',
-                                    hintText: 'g',
+                                    labelText: 'Zutat',
+                                    hintText: 'Mehl',
                                     border: OutlineInputBorder(),
                                   ),
                                 ),
-                              ),
-                              IconButton(
-                                tooltip: 'Zutat entfernen',
-                                icon: const Icon(Icons.remove_circle_outline),
-                                onPressed: () => updateSheet(
-                                  () => ingredients.remove(ingredient),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          TextFormField(
-                            initialValue: ingredient.name,
-                            onChanged: (v) => ingredient.name = v,
-                            decoration: const InputDecoration(
-                              labelText: 'Zutat',
-                              hintText: 'Mehl',
-                              border: OutlineInputBorder(),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => updateSheet(
-                      () => ingredients.add(_IngredientEntry('', '', '')),
-                    ),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Zutat hinzufügen'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => updateSheet(
+                          () => ingredients.add(_IngredientEntry('', '', '')),
+                        ),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Zutat hinzufügen'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => updateSheet(
+                          () => ingredients.add(_IngredientEntry.heading('')),
+                        ),
+                        icon: const Icon(Icons.title),
+                        label: const Text('Zwischenüberschrift hinzufügen'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 22),
                   Text(
@@ -728,7 +777,7 @@ class _RecipesPageState extends State<RecipesPage> {
                                 (photo) => Row(
                                   children: [
                                     Expanded(
-                                      child: _photoPreview(
+                                      child: recipePhotoPreview(
                                         storage.photoFile(photo),
                                         height: 110,
                                       ),
@@ -794,14 +843,15 @@ class _RecipesPageState extends State<RecipesPage> {
                         description: description.trim(),
                         ingredients: ingredients
                             .where((e) => e.name.trim().isNotEmpty)
-                            .map((e) => e.storedText)
+                            .map((e) => e.stored)
                             .toList(),
                         steps: steps
                             .map((e) => e.text.trim())
                             .where((e) => e.isNotEmpty)
                             .toList(),
                         minutes: int.parse(minutes),
-                        servings: int.parse(servings),
+                        yieldCount: int.parse(servings),
+                        yieldUnit: yieldUnit,
                         folderIds: selectedFolders.toList(),
                         favorite: existing?.favorite ?? false,
                       );
@@ -879,165 +929,12 @@ class _RecipesPageState extends State<RecipesPage> {
   }
 
   void _showRecipe(Recipe recipe) {
-    int displayedServings = recipe.servings;
-    final photos = storage.getPhotos(recipe.id);
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, updateSheet) => FractionallySizedBox(
-          heightFactor: 0.9,
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      recipe.title,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Bearbeiten',
-                    icon: const Icon(Icons.edit_outlined),
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      _editRecipe(recipe);
-                    },
-                  ),
-                  IconButton(
-                    tooltip: 'Löschen',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      _deleteRecipe(recipe);
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ...photos
-                  .where((photo) => photo.isCover)
-                  .map(
-                    (photo) =>
-                        _photoPreview(storage.photoFile(photo), height: 230),
-                  ),
-              if (recipe.description.isNotEmpty) Text(recipe.description),
-              const SizedBox(height: 12),
-              Chip(
-                avatar: const Icon(Icons.schedule, size: 18),
-                label: Text('${recipe.minutes} Min.'),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Portionen',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Weniger Portionen',
-                    onPressed: displayedServings > 1
-                        ? () => updateSheet(() => displayedServings--)
-                        : null,
-                    icon: const Icon(Icons.remove_circle_outline),
-                  ),
-                  Text(
-                    '$displayedServings',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  IconButton(
-                    tooltip: 'Mehr Portionen',
-                    onPressed: () => updateSheet(() => displayedServings++),
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
-                ],
-              ),
-              const Text(
-                'Die Zutatenmengen werden für die gewählte Portionszahl angepasst.',
-              ),
-              const SizedBox(height: 20),
-              Text('Zutaten', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              if (recipe.ingredients.isEmpty)
-                const Text('Keine Zutaten eingetragen'),
-              ...recipe.ingredients.map(
-                (ingredient) => ListTile(
-                  leading: const Icon(Icons.check_circle_outline),
-                  title: Text(
-                    Quantities.scaleIngredient(
-                      ingredient,
-                      recipe.servings,
-                      displayedServings,
-                    ),
-                  ),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-              if (photos.any((photo) => photo.stepIndex == null)) ...[
-                const SizedBox(height: 16),
-                Text(
-                  'Weitere Bilder',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 8),
-                ...photos
-                    .where((photo) => photo.stepIndex == null)
-                    .map(
-                      (photo) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _photoPreview(
-                          storage.photoFile(photo),
-                          height: 200,
-                        ),
-                      ),
-                    ),
-              ],
-              const SizedBox(height: 20),
-              Text(
-                'Zubereitung',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              if (recipe.steps.isEmpty)
-                const Text('Keine Zubereitungsschritte eingetragen'),
-              ...recipe.steps.asMap().entries.map(
-                (entry) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ListTile(
-                      leading: CircleAvatar(
-                        radius: 15,
-                        child: Text('${entry.key + 1}'),
-                      ),
-                      title: Text(entry.value),
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                    ...photos
-                        .where((photo) => photo.stepIndex == entry.key)
-                        .map(
-                          (photo) => Padding(
-                            padding: const EdgeInsets.only(
-                              left: 40,
-                              bottom: 10,
-                            ),
-                            child: _photoPreview(
-                              storage.photoFile(photo),
-                              height: 170,
-                            ),
-                          ),
-                        ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    showRecipeDetail(
+      context,
+      recipe: recipe,
+      storage: storage,
+      onEdit: () => _editRecipe(recipe),
+      onDelete: () => _deleteRecipe(recipe),
     );
   }
 
@@ -1166,7 +1063,7 @@ class _RecipesPageState extends State<RecipesPage> {
                       Chip(
                         visualDensity: VisualDensity.compact,
                         avatar: const Icon(Icons.people_outline, size: 17),
-                        label: Text('${recipe.servings} Portionen'),
+                        label: Text(recipe.yieldText),
                       ),
                     ],
                   ),
@@ -1264,7 +1161,7 @@ class _RecipesPageState extends State<RecipesPage> {
 
     final query = _searchQuery.trim().toLowerCase();
     final visibleRecipes = recipes.where((recipe) {
-      if (selected == 2 && !recipe.favorite) return false;
+      if (selected == 1 && !recipe.favorite) return false;
       if (selected == 0 &&
           activeFolderId != null &&
           !recipe.folderIds.contains(activeFolderId)) {
@@ -1278,7 +1175,7 @@ class _RecipesPageState extends State<RecipesPage> {
         final matches =
             recipe.title.toLowerCase().contains(query) ||
             recipe.description.toLowerCase().contains(query) ||
-            recipe.ingredients.any(
+            recipe.ingredientLines.any(
               (item) => item.toLowerCase().contains(query),
             );
         if (!matches) return false;
@@ -1331,8 +1228,7 @@ class _RecipesPageState extends State<RecipesPage> {
           SegmentedButton<int>(
             segments: const [
               ButtonSegment(value: 0, label: Text('Meine')),
-              ButtonSegment(value: 1, label: Text('Entdecken')),
-              ButtonSegment(value: 2, label: Text('Favoriten')),
+              ButtonSegment(value: 1, label: Text('Favoriten')),
             ],
             selected: {selected},
             onSelectionChanged: (value) {
@@ -1340,7 +1236,7 @@ class _RecipesPageState extends State<RecipesPage> {
             },
           ),
           const SizedBox(height: 22),
-          if (selected != 1) ...[
+          ...[
             TextField(
               controller: _searchController,
               textInputAction: TextInputAction.search,
@@ -1371,7 +1267,7 @@ class _RecipesPageState extends State<RecipesPage> {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (selected != 2)
+                if (selected != 1)
                   FilterChip(
                     label: const Text('Nur Favoriten'),
                     avatar: const Icon(Icons.favorite_border, size: 18),
@@ -1441,14 +1337,7 @@ class _RecipesPageState extends State<RecipesPage> {
               ),
             const SizedBox(height: 14),
           ],
-          if (selected == 1)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(
-                child: Text('Neue Rezepte entdecken – folgt später.'),
-              ),
-            )
-          else ...[
+          ...[
             if (selected == 0) ...[
               if (activeFolder != null)
                 TextButton.icon(
@@ -1493,7 +1382,7 @@ class _RecipesPageState extends State<RecipesPage> {
               const SizedBox(height: 18),
             ],
             Text(
-              selected == 2 ? 'Meine Favoriten' : 'Meine Rezepte',
+              selected == 1 ? 'Meine Favoriten' : 'Meine Rezepte',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
@@ -1502,7 +1391,7 @@ class _RecipesPageState extends State<RecipesPage> {
                 padding: const EdgeInsets.symmetric(vertical: 30),
                 child: Center(
                   child: Text(
-                    selected == 2
+                    selected == 1
                         ? 'Noch keine Favoriten vorhanden.'
                         : hasActiveFilters
                         ? 'Keine Rezepte für diese Suche oder Filter gefunden.'

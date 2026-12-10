@@ -12,10 +12,15 @@ const _recipe = Recipe(
   id: 'r1',
   title: 'Gemüsesuppe',
   description: '',
-  ingredients: ['2 Karotten', '1 l Brühe'],
+  ingredients: [
+    IngredientEntry.heading('Suppe'),
+    IngredientEntry.item('2 Karotten'),
+    IngredientEntry.item('1 l Brühe'),
+  ],
   steps: ['Schneiden', 'Kochen'],
   minutes: 30,
-  servings: 2,
+  yieldCount: 2,
+  yieldUnit: YieldUnit.portions,
   folderIds: ['f1'],
   favorite: false,
 );
@@ -147,5 +152,41 @@ void main() {
       PhotoFiles.relativePathFor('recipe_photos/2.png'),
       'recipe_photos/2.png',
     );
+  });
+
+  test('Zwischenüberschriften und Ergibt-Einheit bleiben erhalten', () {
+    const cake = Recipe(
+      id: 'cake',
+      title: 'Käsekuchen',
+      description: '',
+      ingredients: [
+        IngredientEntry.heading('Teig'),
+        IngredientEntry.item('200 g Mehl'),
+        IngredientEntry.heading('Füllung'),
+        IngredientEntry.item('500 g Quark'),
+      ],
+      steps: [],
+      minutes: 60,
+      yieldCount: 1,
+      yieldUnit: YieldUnit.cakes,
+      folderIds: [],
+      favorite: false,
+    );
+    storage.saveRecipe(cake);
+    final loaded = storage.getRecipe('cake')!;
+    expect(loaded.ingredients, cake.ingredients);
+    expect(loaded.ingredientLines, ['200 g Mehl', '500 g Quark']);
+    expect(loaded.ingredientGroups.map((g) => g.title), ['Teig', 'Füllung']);
+    expect(loaded.yieldUnit, YieldUnit.cakes);
+    expect(loaded.yieldText, '1 Kuchen');
+    expect(storage.getRecipe('gibt-es-nicht'), isNull);
+  });
+
+  test('Zutaten vor der ersten Überschrift bilden eine Gruppe ohne Titel', () {
+    storage.saveRecipe(_recipe);
+    final groups = storage.getRecipes().single.ingredientGroups;
+    expect(groups.single.title, 'Suppe');
+    expect(YieldUnit.portions.format(1), '1 Portion');
+    expect(YieldUnit.pieces.format(12), '12 Stück');
   });
 }

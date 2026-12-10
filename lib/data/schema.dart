@@ -1,6 +1,11 @@
+import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
+import '../domain/departments.dart';
+import '../domain/ingredient_names.dart';
+import '../domain/quantity.dart';
 import 'photo_files.dart';
 
 /// Schema der gemeinsamen Datenbank `foodlog.db` mit Versionierung über
@@ -15,7 +20,11 @@ abstract final class DatabaseSchema {
   /// Migrationen in fester Reihenfolge. Index 0 führt von Version 0 auf 1.
   /// Bestehende Einträge niemals ändern, nur neue anhängen.
   static final List<void Function(sqlite.Database, _MigrationContext)>
-  _migrations = [_createInitialTables, _makePhotoPathsRelative];
+  _migrations = [
+    _createInitialTables,
+    _makePhotoPathsRelative,
+    _addKitchenPlanning,
+  ];
 
   static int versionOf(sqlite.Database database) =>
       database.select('PRAGMA user_version').first.columnAt(0) as int;
@@ -191,6 +200,136 @@ abstract final class DatabaseSchema {
         row['id'],
       ]);
     }
+  }
+
+  // Version 3: Haltbarkeit (Verbrauchsdatum/MHD), Grundvorrat,
+  // Nachkaufmenge, Abteilungen, „Ergibt“ mit Einheit, Zwischenüberschriften
+  // in Zutatenlisten und Essensplan.
+  static void _addKitchenPlanning(
+    sqlite.Database database,
+    _MigrationContext context,
+  ) {
+    // Vorrat: Kategorie wird zur Abteilung, das MHD zum Datum mit Datumsart.
+    database.execute(
+      'ALTER TABLE pantry_items RENAME COLUMN category TO department',
+    );
+    database.execute(
+      'ALTER TABLE pantry_items RENAME COLUMN best_before TO expiry_date',
+    );
+    database.execute(
+      'ALTER TABLE pantry_items ADD COLUMN date_kind TEXT NOT NULL '
+      "DEFAULT 'bestBefore'",
+    );
+    database.execute(
+      'ALTER TABLE pantry_items ADD COLUMN staple INTEGER NOT NULL DEFAULT 0',
+    );
+    database.execute(
+      'ALTER TABLE pantry_items ADD COLUMN restock_quantity REAL NOT NULL '
+      'DEFAULT 0',
+    );
+    for (final row in database.select(
+      'SELECT id, name, department, expiry_date, quantity FROM pantry_items',
+    )) {
+      final legacy = Departments.fromLegacyCategory(
+        row['department'] as String,
+      );
+      final department = legacy == Department.other
+          ? Departments.suggest(row['name'] as String) ?? Department.other
+          : legacy;
+      database.execute(
+        'UPDATE pantry_items SET department = ?, date_kind = ?, '
+        'restock_quantity = ? WHERE id = ?',
+        [
+          department.name,
+          row['expiry_date'] == null ? 'none' : 'bestBefore',
+          row['quantity'],
+          row['id'],
+        ],
+      );
+    }
+
+    // Einkaufsliste: Abteilung aus dem Vorrat oder per Stichwort.
+    database.execute(
+      'ALTER TABLE shopping_items ADD COLUMN department TEXT NOT NULL '
+      "DEFAULT 'other'",
+    );
+    final pantryDepartments = <String, String>{
+      for (final row in database.select(
+        'SELECT name, department FROM pantry_items',
+      ))
+        IngredientNames.key(row['name'] as String): row['department'] as String,
+    };
+    for (final row in database.select('SELECT id, name FROM shopping_items')) {
+      final name = row['name'] as String;
+      final department =
+          pantryDepartments[IngredientNames.key(name)] ??
+          (Departments.suggest(name) ?? Department.other).name;
+      database.execute(
+        'UPDATE shopping_items SET department = ? WHERE id = ?',
+        [department, row['id']],
+      );
+    }
+
+    // Gemerkte Abteilungen je Artikel („aus bekannten Artikeln“).
+    database.execute('''
+      CREATE TABLE item_departments (
+        name_key TEXT PRIMARY KEY,
+        department TEXT NOT NULL
+      )
+    ''');
+
+    // Rezepte: „Ergibt“ mit Einheit und Zwischenüberschriften.
+    database.execute(
+      'ALTER TABLE recipes RENAME COLUMN servings TO yield_count',
+    );
+    database.execute(
+      'ALTER TABLE recipes ADD COLUMN yield_unit TEXT NOT NULL '
+      "DEFAULT 'portions'",
+    );
+    for (final row in database.select('SELECT id, ingredients FROM recipes')) {
+      final lines = List<String>.from(
+        jsonDecode(row['ingredients'] as String) as List,
+      );
+      final converted = [
+        for (final line in lines)
+          if (looksLikeHeading(line))
+            {'heading': line.trim().replaceFirst(RegExp(r':\s*$'), '')}
+          else
+            line,
+      ];
+      database.execute('UPDATE recipes SET ingredients = ? WHERE id = ?', [
+        jsonEncode(converted),
+        row['id'],
+      ]);
+    }
+
+    database.execute('''
+      CREATE TABLE meal_plan (
+        id TEXT PRIMARY KEY,
+        date TEXT NOT NULL,
+        meal TEXT NOT NULL,
+        recipe_id TEXT,
+        title TEXT NOT NULL,
+        servings INTEGER NOT NULL,
+        cooked INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (date, meal)
+      )
+    ''');
+    database.execute('CREATE INDEX meal_plan_recipe ON meal_plan (recipe_id)');
+  }
+
+  /// Erkennt frühere Zwischenüberschriften, die als Zutatenzeile gespeichert
+  /// wurden: ohne Mengenangabe und mit Doppelpunkt am Ende („Für den Teig:“)
+  /// oder mit „Für den/die/das …“ beginnend.
+  static bool looksLikeHeading(String line) {
+    final text = line.trim();
+    if (text.isEmpty) return false;
+    if (Quantities.parseLine(text).amount != null) return false;
+    if (text.endsWith(':')) return true;
+    return RegExp(
+      r'^für (den|die|das) \S',
+      caseSensitive: false,
+    ).hasMatch(text);
   }
 }
 

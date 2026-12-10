@@ -1,7 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodlog/data/models/shopping_item.dart';
+import 'package:foodlog/data/pantry_storage.dart';
 import 'package:foodlog/data/shopping_storage.dart';
+import 'package:foodlog/domain/departments.dart';
+import 'package:foodlog/domain/shelf_life.dart';
 
+import '../support/fixtures.dart';
 import '../support/temp_database.dart';
 
 void main() {
@@ -21,7 +25,9 @@ void main() {
     storage.add(name: ' milch ', quantity: 0.5, unit: 'l');
     final items = storage.getItems();
     expect(items, hasLength(1));
-    expect(items.single.quantity, 1.5);
+    // Summiert in der Grundeinheit; angezeigt wird „1,5 l“.
+    expect(items.single.quantity, 1500);
+    expect(items.single.unit, 'ml');
     expect(items.single.name, 'Milch');
   });
 
@@ -56,7 +62,7 @@ void main() {
       throwsArgumentError,
     );
     expect(
-      () => storage.add(name: 'Mehl', quantity: 0, unit: 'g'),
+      () => storage.add(name: 'Mehl', quantity: -1, unit: 'g'),
       throwsArgumentError,
     );
   });
@@ -95,5 +101,140 @@ void main() {
     storage.setCompleted(apples.id, true);
     storage.deleteCompleted();
     expect(storage.getItems().single.name, 'Birnen');
+  });
+
+  test('Synonyme und Plural werden zusammengeführt und summiert', () {
+    storage.add(name: 'Zwiebeln', quantity: 2, unit: 'Stück');
+    storage.add(name: 'Zwiebel', quantity: 160, unit: 'g');
+    storage.add(name: 'Schlagsahne', quantity: 200, unit: 'ml');
+    storage.add(name: 'Sahne', quantity: 0.25, unit: 'l');
+    storage.add(name: 'Mehl', quantity: 1, unit: 'kg');
+    storage.add(name: 'Weizenmehl', quantity: 500, unit: 'g');
+    final byName = {
+      for (final item in storage.getItems())
+        item.name: (item.quantity, item.unit),
+    };
+    expect(byName, {
+      'Zwiebeln': (4.0, 'Stück'),
+      'Schlagsahne': (450.0, 'ml'),
+      'Mehl': (1500.0, 'g'),
+    });
+  });
+
+  test('Artikel ohne Menge bekommen beim Zusammenführen eine Menge', () {
+    storage.add(name: 'Milch', quantity: 0, unit: '');
+    expect(storage.getItems().single.hasQuantity, isFalse);
+    storage.add(name: 'Milch', quantity: 0, unit: '');
+    storage.add(name: 'Milch', quantity: 1, unit: 'l');
+    final milk = storage.getItems().single;
+    expect(milk.quantity, 1000);
+    expect(milk.unit, 'ml');
+  });
+
+  test('Abteilung: Stichwort, Änderung wird gemerkt', () {
+    storage.add(name: 'Tomaten', quantity: 3, unit: 'Stück');
+    storage.add(name: 'Xylit', quantity: 1, unit: 'Packung');
+    var items = {for (final i in storage.getItems()) i.name: i};
+    expect(items['Tomaten']!.department, Department.produce);
+    expect(items['Xylit']!.department, Department.other);
+
+    storage.setDepartment(items['Xylit']!, Department.spicesBaking);
+    expect(storage.suggestDepartment('Xylit'), Department.spicesBaking);
+    storage.delete(items['Xylit']!.id);
+    storage.add(name: 'Xylit', quantity: 1, unit: 'Packung');
+    items = {for (final i in storage.getItems()) i.name: i};
+    expect(items['Xylit']!.department, Department.spicesBaking);
+  });
+
+  test('ensureAtLeast vergleicht umgerechnete Mengen', () {
+    storage.add(name: 'Mehl', quantity: 1, unit: 'kg');
+    final result = storage.ensureAtLeast([
+      ShoppingNeed(
+        name: 'Weizenmehl',
+        quantity: 500,
+        unit: 'g',
+        placeholder: false,
+      ),
+    ]);
+    expect(result.unchanged, 1);
+    expect(storage.getItems().single.quantity, 1000);
+  });
+
+  group('Gekauftes in den Vorrat übernehmen', () {
+    late PantryStorage pantry;
+
+    setUp(() async {
+      pantry = PantryStorage(opener: temp.opener);
+      await pantry.initialize();
+    });
+
+    void check(String name) {
+      final item = storage.getItems().firstWhere((i) => i.name == name);
+      storage.setCompleted(item.id, true);
+    }
+
+    test('nur abgehakte Artikel, mit Datum für Frisches', () {
+      storage.add(name: 'Hackfleisch', quantity: 500, unit: 'g');
+      storage.add(name: 'Nudeln', quantity: 500, unit: 'g');
+      storage.add(name: 'Brot', quantity: 1, unit: 'Stück');
+      check('Hackfleisch');
+      check('Nudeln');
+      final meat = storage.getItems().firstWhere(
+        (i) => i.name == 'Hackfleisch',
+      );
+
+      final count = storage.transferCompletedToPantry(
+        dates: {meat.id: PurchaseDate(DateKind.useBy, DateTime(2026, 12, 12))},
+      );
+
+      expect(count, 2);
+      expect(storage.getItems().single.name, 'Brot');
+      final items = {for (final i in pantry.getItems()) i.name: i};
+      expect(items['Hackfleisch']!.dateKind, DateKind.useBy);
+      expect(items['Hackfleisch']!.expiryDate, DateTime(2026, 12, 12));
+      expect(items['Hackfleisch']!.location, 'Kühlschrank');
+      expect(items['Hackfleisch']!.restockQuantity, 500);
+      expect(items['Nudeln']!.dateKind, DateKind.none);
+      expect(items['Nudeln']!.department, Department.pantry);
+    });
+
+    test('Grundvorrat wird aufgefüllt statt neu angelegt', () {
+      pantry.save(pantryItem('Salz', 0, 'g', staple: true, restock: 500));
+      storage.add(name: 'Salz', quantity: 1, unit: 'kg');
+      check('Salz');
+      storage.transferCompletedToPantry();
+      final salt = pantry.getItems().single;
+      expect(salt.quantity, 1000);
+      expect(salt.staple, isTrue);
+    });
+
+    test('gleiche Ware mit Datum bleibt ein eigener Eintrag', () {
+      pantry.save(
+        pantryItem(
+          'Milch',
+          1,
+          'l',
+          dateKind: DateKind.bestBefore,
+          date: DateTime(2026, 12, 11),
+        ),
+      );
+      storage.add(name: 'Milch', quantity: 1, unit: 'l');
+      check('Milch');
+      final milk = storage.getItems().single;
+      storage.transferCompletedToPantry(
+        dates: {
+          milk.id: PurchaseDate(DateKind.bestBefore, DateTime(2026, 12, 20)),
+        },
+      );
+      expect(pantry.getItems(), hasLength(2));
+    });
+
+    test('Artikel ohne Datum füllen gleichnamigen Vorrat ohne Datum auf', () {
+      pantry.save(pantryItem('Reis', 500, 'g'));
+      storage.add(name: 'Reis', quantity: 1, unit: 'kg');
+      check('Reis');
+      storage.transferCompletedToPantry();
+      expect(pantry.getItems().single.quantity, 1500);
+    });
   });
 }

@@ -1,10 +1,15 @@
+import '../../domain/departments.dart';
+
 /// Ein Artikel auf der Einkaufsliste.
+///
+/// [quantity] 0 bedeutet „ohne Mengenangabe“ (z. B. nur „Milch“).
 class ShoppingItem {
   const ShoppingItem({
     required this.id,
     required this.name,
     required this.quantity,
     required this.unit,
+    required this.department,
     required this.completed,
     required this.createdAt,
     required this.updatedAt,
@@ -14,9 +19,12 @@ class ShoppingItem {
   final String name;
   final double quantity;
   final String unit;
+  final Department department;
   final bool completed;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  bool get hasQuantity => quantity > 0;
 }
 
 /// Benötigte Menge für die Einkaufsliste, z. B. aus dem Vorratsabgleich.
@@ -32,7 +40,8 @@ class ShoppingNeed {
   double quantity;
   final String unit;
 
-  /// `true`, wenn die Menge unklar war und nur ein Platzhalter ist.
+  /// `true`, wenn die Menge unklar war; der Artikel wird dann ohne
+  /// Mengenangabe übernommen.
   bool placeholder;
 }
 

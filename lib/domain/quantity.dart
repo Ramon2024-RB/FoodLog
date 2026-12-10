@@ -54,16 +54,25 @@ class IngredientLine {
   bool get isScalable {
     if (amount == null) return false;
     if (unit != null && Units.kindOf(unit!) == UnitKind.pinch) return false;
-    return !_toTaste.hasMatch(name);
+    return !Quantities.isToTaste(name);
   }
 
+  /// Prise, Messerspitze oder „nach Geschmack“: so kleine oder freie Mengen,
+  /// dass sie nie als fehlend gelten und nicht vom Vorrat abgezogen werden.
+  bool get isNegligible =>
+      Quantities.isToTaste(original) ||
+      (unit != null && Units.kindOf(unit!) == UnitKind.pinch);
+}
+
+abstract final class Quantities {
   static final RegExp _toTaste = RegExp(
     r'nach\s+geschmack|nach\s+belieben',
     caseSensitive: false,
   );
-}
 
-abstract final class Quantities {
+  /// `true` für Angaben wie „nach Geschmack“ oder „nach Belieben“.
+  static bool isToTaste(String text) => _toTaste.hasMatch(text);
+
   static const Map<String, double> _unicodeFractions = {
     '½': 1 / 2,
     '⅓': 1 / 3,
@@ -256,6 +265,11 @@ abstract final class Quantities {
     }
     return displayUnit == null ? text : '$text $displayUnit';
   }
+
+  /// Gespeicherte Menge für Listen („1,5 kg“, „3 Stück“); 0 bedeutet „ohne
+  /// Mengenangabe“ und ergibt einen leeren Text.
+  static String formatStored(double quantity, String unit) =>
+      quantity > 0 ? formatAmount(Amount(quantity), unit) : '';
 
   /// Rechnet eine Zutatenzeile von [original] auf [target] Portionen um.
   /// Zeilen ohne Menge, mit Prise/Msp. oder „nach Geschmack" bleiben

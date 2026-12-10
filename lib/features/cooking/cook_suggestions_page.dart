@@ -7,6 +7,7 @@ import '../../data/recipe_storage.dart';
 import '../../data/shopping_storage.dart';
 import '../../domain/ingredient_matcher.dart';
 import '../../domain/quantity.dart';
+import 'cooked_flow.dart';
 
 // Abgleich zwischen bestehenden Rezepten und Vorräten. Alle Daten werden
 // ausschließlich gelesen, bis fehlende Zutaten ausdrücklich zur
@@ -72,7 +73,7 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage> {
           (recipe) => IngredientMatcher.match(
             recipe,
             _pantry,
-            recipe.servings > 0 ? recipe.servings : 1,
+            recipe.yieldCount > 0 ? recipe.yieldCount : 1,
           ),
         )
         .where((match) => !_showOnlyFavorites || match.recipe.favorite)
@@ -174,14 +175,16 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage> {
                 (item) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Text(
-                    '• ${Quantities.formatNumber(item.quantity)} ${item.unit} ${item.name}'
-                    '${item.placeholder ? ' (Platzhalter, bitte prüfen)' : ''}',
+                    item.placeholder
+                        ? '• ${item.name} (Menge bitte prüfen)'
+                        : '• ${Quantities.formatStored(item.quantity, item.unit)} '
+                              '${item.name}',
                   ),
                 ),
               ),
               const SizedBox(height: 10),
               const Text(
-                'Unklare Mengen erhalten 1 Stück als Platzhalter. Bitte diese Artikel anschließend bearbeiten. Bereits offene gleiche Artikel werden bei Bedarf auf die benötigte Mindestmenge erhöht, nie verringert.',
+                'Unklare Mengen werden ohne Mengenangabe übernommen. Bereits offene gleiche Artikel werden bei Bedarf auf die benötigte Mindestmenge erhöht, nie verringert.',
               ),
             ],
           ),
@@ -221,6 +224,22 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage> {
         ),
       );
     }
+  }
+
+  // Vorratsabzug nach dem Kochen; danach Vorschläge neu berechnen.
+  Future<void> _cooked(
+    BuildContext sheetContext,
+    Recipe recipe,
+    int servings,
+  ) async {
+    final confirmed = await showCookedFlow(
+      context,
+      recipe: recipe,
+      servings: servings,
+    );
+    if (!confirmed) return;
+    if (sheetContext.mounted) Navigator.pop(sheetContext);
+    await _reload();
   }
 
   void _showRecipe(RecipeMatch baseMatch) {
@@ -277,7 +296,7 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage> {
                   children: [
                     const Expanded(
                       child: Text(
-                        'Portionen',
+                        'Ergibt',
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -285,24 +304,24 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage> {
                       onPressed: servings > 1
                           ? () => updateSheet(() => servings--)
                           : null,
-                      tooltip: 'Eine Portion weniger',
+                      tooltip: 'Verringern',
                       icon: const Icon(Icons.remove_circle_outline),
                     ),
                     Text(
-                      '$servings',
-                      style: Theme.of(context).textTheme.titleLarge,
+                      recipe.yieldUnit.format(servings),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     IconButton(
                       onPressed: servings < 99
                           ? () => updateSheet(() => servings++)
                           : null,
-                      tooltip: 'Eine Portion mehr',
+                      tooltip: 'Erhöhen',
                       icon: const Icon(Icons.add_circle_outline),
                     ),
                   ],
                 ),
                 const Text(
-                  'Vorratsmengen werden für die gewählten Portionen verglichen.',
+                  'Vorratsmengen werden für die gewählte Menge verglichen.',
                 ),
                 const SizedBox(height: 20),
                 Text(
@@ -318,6 +337,7 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage> {
                   final Color color;
                   switch (state) {
                     case IngredientState.available:
+                    case IngredientState.assumed:
                       icon = Icons.check_circle_outline;
                       color = Colors.green.shade700;
                     case IngredientState.verify:
@@ -342,12 +362,18 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage> {
                     icon: const Icon(Icons.add_shopping_cart),
                     label: const Text('Fehlende Zutaten zum Einkauf'),
                   ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => _cooked(sheetContext, recipe, servings),
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: const Text('Gekocht'),
+                ),
                 if (match.verify > 0 ||
                     match.canShop.any((item) => item.shortfall == null))
                   const Padding(
                     padding: EdgeInsets.only(top: 12),
                     child: Text(
-                      'Bei unklaren Mengen werden Einkaufs-Platzhalter erstellt. Bitte Angaben und MHD vor dem Kochen kontrollieren.',
+                      'Unklare Mengen kommen ohne Mengenangabe auf die Einkaufsliste. Bitte Angaben und Haltbarkeit vor dem Kochen kontrollieren.',
                     ),
                   ),
                 const SizedBox(height: 24),
@@ -415,7 +441,9 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage> {
                       ),
                       Chip(
                         avatar: const Icon(Icons.people_outline, size: 18),
-                        label: Text('${match.servings} Portionen'),
+                        label: Text(
+                          match.recipe.yieldUnit.format(match.servings),
+                        ),
                         visualDensity: VisualDensity.compact,
                       ),
                       Chip(
@@ -478,7 +506,7 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage> {
           (recipe) => IngredientMatcher.match(
             recipe,
             _pantry,
-            recipe.servings > 0 ? recipe.servings : 1,
+            recipe.yieldCount > 0 ? recipe.yieldCount : 1,
           ).ready,
         )
         .length;
