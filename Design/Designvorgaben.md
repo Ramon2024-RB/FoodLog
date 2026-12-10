@@ -316,8 +316,8 @@ hinzufügen“, „In Ordner verschieben“, „Gekocht“, Trenner, „Rezept l
   Kreis `error`, Platzhalter „Ich höre zu …“, Live-Text im Feld. Ende per Tippen oder nach 2 s Stille.
   „Milch, Eier und Butter“ wird getrennt und als Chips über dem Feld gezeigt (Tippen entfernt), Button
   „Hinzufügen“ übernimmt alle.
-- **Siri-Kurzbefehl** „Zur FoodLog-Einkaufsliste hinzufügen“: Rückfrage „Was soll auf die Liste?“, Bestätigung
-  „Milch steht auf der Einkaufsliste.“, gleiche Trennlogik. Berechtigungstexte: Mikrofon „FoodLog nutzt das
+- **Siri-Kurzbefehl** „Zur FoodLog-Einkaufsliste hinzufügen“: Rückfrage „Was soll auf die Einkaufsliste?“, Bestätigung
+  „Milch steht auf deiner Einkaufsliste.“, gleiche Trennlogik. Berechtigungstexte: Mikrofon „FoodLog nutzt das
   Mikrofon, damit du Artikel per Sprache auf die Einkaufsliste setzen kannst.“ Spracherkennung „Deine Sprache
   wird nur auf diesem iPhone erkannt und nicht übertragen.“
 - Leer: `shopping_cart_rounded`, „Alles erledigt“, „Füge Artikel hinzu – per Tastatur oder Sprache.“
