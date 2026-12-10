@@ -29,8 +29,8 @@ das Theme der Schwester-App. Keine Hex-Werte in Screens, nur Tokens.
 | `onPrimary` | `#FFFFFF` | `#06210F` | Text/Icons auf `primary` |
 | `primarySoft` | `#DDF0E2` | `#1D3A28` | Icon-Kacheln, Chips, Badge „Heute“, Kreis in leeren Zuständen |
 | `onPrimarySoft` | `#166038` | `#9FE3B8` | Text/Icons auf `primarySoft` |
-| `fresh` | `#4FBF7F` | `#4FBF7F` | Nur Deko (Icon-Verlauf, Blattader), nie Text oder Bedienelement |
-| `leaf` | `#C8F5D6` | `#9FE3B8` | Nur Deko (Blatt im Icon) |
+| `fresh` | `#4FBF7F` | `#4FBF7F` | Nur Deko, nie Text oder Bedienelement |
+| `leaf` | `#C8F5D6` | `#9FE3B8` | Nur Deko |
 | `warning` | `#9A4A00` | `#FFB86B` | MHD-Hinweise (Text und Icon) |
 | `warningSoft` | `#FCEBD7` | `#3A2A14` | Hinterlegung MHD-Badge |
 | `error` | `#B3261E` | `#FFB4AB` | Verbrauchsdatum, Löschen, Fehler, Aufnahme läuft |
@@ -406,24 +406,14 @@ SnackBar „Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.�
 
 ## 5. App-Icon
 
-Quelle `Design/app_icon.svg` (1024 × 1024, randlos, flach, kein Text, keine Textur, kein Schatten). Motiv:
-weißes vereinfachtes Schneidebrett mit Griffloch, Gabel und Messer als Aussparung (der Hintergrund scheint
-durch), hellgrünes Blatt oben rechts. Alle Elemente innerhalb 10–90 % der Fläche.
+Es bleibt das bestehende App-Icon (Schneidebrett aus Holz mit Besteck und Kräutern).
+Quelle: `assets/icon/foodlog_icon.png` (1024 × 1024, RGB ohne Alphakanal).
 
-| Element | Hell (Standard) | Dunkel | Getönt |
-|---|---|---|---|
-| Hintergrund | Verlauf senkrecht `fresh #4FBF7F` → `primary #1E7A47` | Verlauf `#1D3A28` → `#0F1612` | transparent |
-| Brett | `#FFFFFF` | `primary` dunkel `#6FD49A` | `#FFFFFF` |
-| Aussparungen | Verlauf sichtbar | Verlauf sichtbar | transparent |
-| Blatt | `leaf #C8F5D6` | `#C8F5D6` | `#999999` (60 % Grau) |
-| Blattader | `fresh #4FBF7F` | `#1E7A47` | transparent |
-
-- Export hell: `rsvg-convert -w 1024 -h 1024` nach `Design/export/app_icon_1024.png`, Alpha entfernen
-  (Hintergrund `#1E7A47`), sRGB, keine eigenen Ecken; `image_path` in `flutter_launcher_icons.yaml` darauf.
-- Dunkel/Getönt (ab iOS 18): Kopien des SVG mit den Farben der Tabelle, Dateien `app_icon_1024_dark.png`
-  (Alpha erlaubt) und `app_icon_1024_tinted.png` (Graustufen, Alpha). Im Asset-Katalog als `appearances`
-  (`luminosity: dark` bzw. `tinted`) des 1024er-Eintrags.
-- Sichtprüfung bei 40, 60, 120 und 180 px: Gabel und Messer müssen erkennbar bleiben.
+- iOS: `ios/Runner/Assets.xcassets/AppIcon.appiconset` enthält nur iPhone-Größen und den 1024er-Eintrag;
+  keine dunkle oder getönte Variante.
+- Android: `mipmap-*/ic_launcher.png` aus derselben Quelle.
+- Neu erzeugen mit `dart run flutter_launcher_icons` (Einstellungen in `flutter_launcher_icons.yaml`);
+  danach iPad-Einträge aus dem Asset-Katalog entfernen, da die App nur für das iPhone erscheint.
 
 ## 6. Startbildschirm
 

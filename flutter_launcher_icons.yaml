@@ -1,6 +1,3 @@
-# Hinweis: Die dunkle und die getönte Icon-Variante (Design/export) stehen als
-# „appearances“ in ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json.
-# Nach einem erneuten Lauf dieses Werkzeugs müssen sie dort wieder ergänzt werden.
 flutter_launcher_icons:
   android: true
   ios: true
