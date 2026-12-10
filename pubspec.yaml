@@ -51,3 +51,13 @@ flutter:
           weight: 700
         - asset: assets/fonts/nunito/Nunito-ExtraBold.ttf
           weight: 800
+
+# Unter iOS nutzt die App die SQLite des Betriebssystems. Der Siri-Kurzbefehl
+# schreibt über dieselbe Bibliothek in foodlog.db; zwei SQLite-Kopien in einem
+# Prozess würden sich bei den Dateisperren gegenseitig stören. Auf allen
+# anderen Plattformen (auch für die Tests) bleibt die mitgelieferte SQLite.
+hooks:
+  user_defines:
+    sqlite3:
+      source:
+        ios: system

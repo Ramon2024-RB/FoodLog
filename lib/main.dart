@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
 import 'app/app_scope.dart';
+import 'app/app_shortcuts.dart';
 import 'data/app_database.dart';
 import 'data/app_settings.dart';
 import 'data/recipe_storage.dart';
@@ -18,14 +19,12 @@ Future<void> main() async {
   // Die Darstellung wird vor dem ersten Bild geladen, damit hell/dunkel
   // nicht umspringt.
   final settings = await AppSettings.load(await AppDatabase.directoryPath());
-  runApp(
-    FoodLogApp(
-      controller: AppController(
-        settings: settings,
-        timerAlerts: LocalTimerAlerts(settings),
-      ),
-    ),
+  final controller = AppController(
+    settings: settings,
+    timerAlerts: LocalTimerAlerts(settings),
   );
+  runApp(FoodLogApp(controller: controller));
+  unawaited(ShortcutLink(controller).attach());
   unawaited(removeUnusedPhotos());
 }
 

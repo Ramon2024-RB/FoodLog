@@ -6,6 +6,7 @@ import 'package:foodlog/app/app_scope.dart';
 import 'package:foodlog/data/app_database.dart';
 import 'package:foodlog/data/app_settings.dart';
 import 'package:foodlog/features/cooking/timer_alerts.dart';
+import 'package:foodlog/features/shopping/speech_input.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Mitteilungen ohne Plattform: merkt sich nur die Aufrufe.
@@ -40,6 +41,55 @@ class FakeTimerAlerts implements TimerAlerts {
   Future<void> openSystemSettings() async {}
 }
 
+/// Spracheingabe ohne Plattform: Text und Ende werden im Test ausgelöst.
+class FakeSpeechInput implements SpeechInput {
+  SpeechAvailability state = SpeechAvailability.unavailable;
+  SpeechPermission permission = SpeechPermission.granted;
+  int permissionRequests = 0;
+  int settingsOpened = 0;
+  bool recording = false;
+  ValueChanged<String>? _onText;
+  ValueChanged<bool>? _onEnd;
+
+  /// Wird bei [stop] als letzter Text gemeldet.
+  String finalText = '';
+
+  @override
+  Future<SpeechAvailability> availability() async => state;
+
+  @override
+  Future<SpeechPermission> requestPermission() async {
+    permissionRequests++;
+    return permission;
+  }
+
+  @override
+  Future<void> start({
+    required ValueChanged<String> onText,
+    required ValueChanged<bool> onEnd,
+  }) async {
+    recording = true;
+    _onText = onText;
+    _onEnd = onEnd;
+  }
+
+  /// Meldet erkannten Text wie während einer Aufnahme.
+  void hear(String text) => _onText?.call(text);
+
+  @override
+  Future<void> stop() async {
+    recording = false;
+    if (finalText.isNotEmpty) _onText?.call(finalText);
+    _onEnd?.call(false);
+  }
+
+  @override
+  Future<void> cancel() async => recording = false;
+
+  @override
+  Future<void> openSystemSettings() async => settingsOpened++;
+}
+
 /// Startet die App mit leerer Datenbank in einem eigenen Ordner.
 class AppHarness {
   AppHarness._(this.directory, this.settings, this.alerts);
@@ -47,6 +97,7 @@ class AppHarness {
   final Directory directory;
   final AppSettings settings;
   final FakeTimerAlerts alerts;
+  final FakeSpeechInput speech = FakeSpeechInput();
 
   static AppHarness create({Appearance appearance = Appearance.light}) {
     final directory = Directory.systemTemp.createTempSync('foodlog_app_');
@@ -62,6 +113,7 @@ class AppHarness {
   late final AppController controller = AppController(
     settings: settings,
     timerAlerts: alerts,
+    speechInput: speech,
   );
 
   Future<void> pump(WidgetTester tester, {double textScale = 1}) async {

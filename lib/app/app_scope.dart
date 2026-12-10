@@ -2,15 +2,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/app_settings.dart';
 import '../features/cooking/timer_alerts.dart';
+import '../features/shopping/speech_input.dart';
 import 'app_tab.dart';
 
 /// Zentrale Dienste der App für alle Seiten: Einstellungen, Tab-Wechsel,
-/// Mitteilungen der Kochtimer und Neuaufbau nach einer Wiederherstellung.
+/// Mitteilungen der Kochtimer, Spracheingabe und Neuaufbau nach einer
+/// Wiederherstellung.
 class AppController {
-  AppController({required this.settings, required this.timerAlerts});
+  AppController({
+    required this.settings,
+    required this.timerAlerts,
+    SpeechInput? speechInput,
+  }) : speechInput = speechInput ?? PlatformSpeechInput();
 
   final AppSettings settings;
   final TimerAlerts timerAlerts;
+  final SpeechInput speechInput;
 
   /// Aktiver Tab.
   final ValueNotifier<AppTab> tab = ValueNotifier(AppTab.today);

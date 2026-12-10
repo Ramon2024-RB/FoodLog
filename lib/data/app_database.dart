@@ -34,6 +34,10 @@ class AppDatabase {
   /// Endung, mit der übernommene Altdateien als Sicherung liegen bleiben.
   static const String legacyBackupSuffix = '.backup';
 
+  /// Wartezeit bei gesperrter Datei; derselbe Wert gilt für den
+  /// Siri-Kurzbefehl (`ios/Runner/ShoppingListWriter.swift`).
+  static const int busyTimeoutMilliseconds = 3000;
+
   final sqlite.Database db;
   final PhotoFiles photos;
   late final StreamSubscription<sqlite.SqliteUpdate> _updates;
@@ -101,6 +105,9 @@ class AppDatabase {
         .toList();
     final database = sqlite.sqlite3.open(p.join(directoryPath, fileName));
     try {
+      // Der Siri-Kurzbefehl schreibt über eine eigene Verbindung. Ist die
+      // Datei gerade gesperrt, wird kurz gewartet statt sofort abzubrechen.
+      database.execute('PRAGMA busy_timeout = $busyTimeoutMilliseconds');
       DatabaseSchema.migrate(database, legacyDatabases: legacyFiles);
     } catch (_) {
       database.close();

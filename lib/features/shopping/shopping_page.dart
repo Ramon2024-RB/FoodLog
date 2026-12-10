@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app_scope.dart';
 import '../../app/theme/foodlog_colors.dart';
 import '../../data/models/pantry_item.dart';
 import '../../data/models/shopping_item.dart';
@@ -21,6 +22,7 @@ import '../../widgets/surface_group.dart';
 import '../../widgets/swipe_row.dart';
 import '../common/data_page.dart';
 import 'shopping_item_sheets.dart';
+import 'speech_input.dart';
 
 /// Tab „Einkauf“: Eingabe oben, Artikel nach Abteilung, „Immer im Haus –
 /// fehlt“ und einklappbarer Abschnitt „Erledigt“.
@@ -31,6 +33,15 @@ class ShoppingPage extends StatefulWidget {
 
   /// So lange bleibt ein abgehakter Artikel an seinem Platz.
   static const Duration completeDelay = Duration(seconds: 1);
+
+  /// Nach so langer Stille endet die Spracheingabe.
+  static const Duration speechSilence = Duration(seconds: 2);
+
+  /// So lange wird zu Beginn der Spracheingabe auf das erste Wort gewartet.
+  static const Duration speechStartTimeout = Duration(seconds: 6);
+
+  /// Höchstens so lange wird nach dem Beenden auf den letzten Text gewartet.
+  static const Duration speechEndTimeout = Duration(seconds: 3);
 
   @override
   State<ShoppingPage> createState() => _ShoppingPageState();
@@ -49,6 +60,44 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
   /// Gerade abgehakte Artikel, die noch kurz an ihrem Platz bleiben.
   final Map<String, Timer> _settling = {};
   bool _showCompleted = true;
+
+  late final AppLifecycleListener _speechLifecycle;
+  SpeechAvailability _speech = SpeechAvailability.unavailable;
+  bool _speechChecked = false;
+  _Listening _listening = _Listening.off;
+  bool _heardSomething = false;
+  Timer? _speechTimer;
+
+  /// Erkannte Artikel vor dem Übernehmen; abgewählte werden nicht
+  /// hinzugefügt.
+  List<ShoppingEntry> _spoken = [];
+  final Set<int> _unselected = {};
+
+  SpeechInput get _speechInput => AppScope.of(context).speechInput;
+
+  @override
+  void initState() {
+    super.initState();
+    // Nach der Rückkehr aus den Einstellungen neu prüfen; beim Verlassen
+    // der App endet eine laufende Aufnahme.
+    _speechLifecycle = AppLifecycleListener(
+      onResume: _checkSpeech,
+      onInactive: _cancelListening,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_speechChecked) return;
+    _speechChecked = true;
+    _checkSpeech();
+  }
+
+  Future<void> _checkSpeech() async {
+    final availability = await _speechInput.availability();
+    if (mounted) setState(() => _speech = availability);
+  }
 
   @override
   void readData() {
@@ -70,6 +119,9 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
     for (final timer in _settling.values) {
       timer.cancel();
     }
+    _speechLifecycle.dispose();
+    _speechTimer?.cancel();
+    if (_listening != _Listening.off) unawaited(_speechInput.cancel());
     _input.dispose();
     _inputFocus.dispose();
     super.dispose();
@@ -98,6 +150,162 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
     _input.clear();
     _inputFocus.requestFocus();
     setState(() {});
+  }
+
+  Future<void> _onMicrophone() async {
+    if (_listening == _Listening.recording) return _stopListening();
+    if (_listening == _Listening.finishing) return;
+    final speech = _speechInput;
+    final SpeechPermission permission;
+    try {
+      permission = await speech.requestPermission();
+    } on Object catch (error) {
+      if (mounted) showFailure(context, _speechFailedText, error: error);
+      return;
+    }
+    if (!mounted) return;
+    switch (permission) {
+      case SpeechPermission.granted:
+        break;
+      case SpeechPermission.unavailable:
+        setState(() => _speech = SpeechAvailability.unavailable);
+        showMessage(
+          context,
+          'Die Spracheingabe ist auf diesem iPhone nicht verfügbar.',
+        );
+        return;
+      case SpeechPermission.denied:
+        final open = await confirmDialog(
+          context,
+          title: 'Spracheingabe nicht erlaubt',
+          message:
+              'Erlaube FoodLog in den iPhone-Einstellungen den Zugriff auf '
+              'Mikrofon und Spracherkennung. Deine Sprache wird nur auf '
+              'diesem iPhone erkannt.',
+          confirmLabel: 'Einstellungen öffnen',
+        );
+        if (open) await speech.openSystemSettings();
+        return;
+    }
+    setState(() {
+      _speech = SpeechAvailability.available;
+      _spoken = [];
+      _unselected.clear();
+      _heardSomething = false;
+      _listening = _Listening.recording;
+    });
+    _input.clear();
+    _inputFocus.unfocus();
+    try {
+      await speech.start(onText: _onSpeechText, onEnd: _onSpeechEnd);
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() => _listening = _Listening.off);
+      showFailure(context, _speechFailedText, error: error);
+      return;
+    }
+    _restartSpeechTimer();
+  }
+
+  static const String _speechFailedText =
+      'Die Spracheingabe konnte nicht gestartet werden. Bitte versuche es '
+      'noch einmal.';
+
+  void _restartSpeechTimer() {
+    _speechTimer?.cancel();
+    _speechTimer = Timer(
+      _heardSomething
+          ? ShoppingPage.speechSilence
+          : ShoppingPage.speechStartTimeout,
+      _stopListening,
+    );
+  }
+
+  void _onSpeechText(String text) {
+    if (!mounted || _listening == _Listening.off) return;
+    _input.text = text;
+    // Nach dem Beenden kommt noch der endgültige Text, ohne neue Wartezeit.
+    if (_listening == _Listening.finishing) return;
+    _heardSomething = text.trim().isNotEmpty;
+    _restartSpeechTimer();
+  }
+
+  Future<void> _stopListening() async {
+    if (!mounted || _listening != _Listening.recording) return;
+    setState(() => _listening = _Listening.finishing);
+    // Bleibt die letzte Rückmeldung aus, wird mit dem bisherigen Text
+    // weitergemacht.
+    _speechTimer?.cancel();
+    _speechTimer = Timer(ShoppingPage.speechEndTimeout, () {
+      unawaited(_speechInput.cancel());
+      _onSpeechEnd(false);
+    });
+    try {
+      await _speechInput.stop();
+    } on Object catch (error) {
+      debugPrint('FoodLog: Spracheingabe nicht beendet – $error');
+      _speechTimer?.cancel();
+      _onSpeechEnd(true);
+    }
+  }
+
+  void _onSpeechEnd(bool failed) {
+    if (!mounted || _listening == _Listening.off) return;
+    _speechTimer?.cancel();
+    final entries = ShoppingInput.parseSpoken(_input.text);
+    _input.clear();
+    setState(() {
+      _listening = _Listening.off;
+      _spoken = entries;
+      _unselected.clear();
+    });
+    if (entries.isEmpty) {
+      showMessage(
+        context,
+        failed
+            ? 'Die Spracheingabe wurde unterbrochen. Bitte versuche es noch '
+                  'einmal.'
+            : 'Nichts verstanden. Bitte versuche es noch einmal.',
+      );
+    }
+  }
+
+  void _cancelListening() {
+    if (_listening == _Listening.off) return;
+    _speechTimer?.cancel();
+    unawaited(_speechInput.cancel());
+    _input.clear();
+    setState(() => _listening = _Listening.off);
+  }
+
+  void _toggleSpoken(int index) {
+    setState(() {
+      if (!_unselected.remove(index)) _unselected.add(index);
+    });
+  }
+
+  void _addSpoken() {
+    final selected = [
+      for (var i = 0; i < _spoken.length; i++)
+        if (!_unselected.contains(i)) _spoken[i],
+    ];
+    _run(() {
+      for (final entry in selected) {
+        stores.shopping.add(
+          name: entry.name,
+          quantity: entry.quantity,
+          unit: entry.unit,
+        );
+      }
+    });
+    _discardSpoken();
+  }
+
+  void _discardSpoken() {
+    setState(() {
+      _spoken = [];
+      _unselected.clear();
+    });
   }
 
   void _toggle(ShoppingItem item) {
@@ -332,12 +540,30 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
         .toList();
 
     return [
-      _InputCard(controller: _input, focusNode: _inputFocus, onSubmit: _submit),
+      if (_spoken.isNotEmpty)
+        _SpokenPreview(
+          entries: _spoken,
+          unselected: _unselected,
+          onToggle: _toggleSpoken,
+          onAdd: _unselected.length == _spoken.length ? null : _addSpoken,
+          onDiscard: _discardSpoken,
+        ),
+      _InputCard(
+        controller: _input,
+        focusNode: _inputFocus,
+        onSubmit: _submit,
+        listening: _listening != _Listening.off,
+        onMicrophone: _speech == SpeechAvailability.unavailable
+            ? null
+            : _onMicrophone,
+      ),
       if (open.isEmpty && _missingStaples.isEmpty && done.isEmpty)
-        const EmptyState(
+        EmptyState(
           icon: Icons.shopping_cart_rounded,
           title: 'Alles erledigt',
-          text: 'Füge oben Artikel hinzu, z. B. „2 l Milch“.',
+          text: _speech == SpeechAvailability.unavailable
+              ? 'Füge oben Artikel hinzu, z. B. „2 l Milch“.'
+              : 'Füge Artikel hinzu – per Tastatur oder Sprache.',
         ),
       for (final department in Department.values)
         if (open.any((item) => item.department == department)) ...[
@@ -423,18 +649,32 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
   }
 }
 
+/// Zustand der Spracheingabe.
+enum _Listening {
+  off,
+  recording,
+
+  /// Aufnahme beendet, der letzte Text wird noch erkannt.
+  finishing,
+}
+
 /// Eingabe-Karte „Artikel hinzufügen“: Eingabetaste fügt hinzu und behält
-/// den Fokus.
+/// den Fokus. Rechts das Mikrofon, solange das Feld leer ist – nur wenn die
+/// Spracherkennung auf dem Gerät verfügbar ist ([onMicrophone] nicht `null`).
 class _InputCard extends StatelessWidget {
   const _InputCard({
     required this.controller,
     required this.focusNode,
     required this.onSubmit,
+    required this.listening,
+    required this.onMicrophone,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
   final VoidCallback onSubmit;
+  final bool listening;
+  final VoidCallback? onMicrophone;
 
   @override
   Widget build(BuildContext context) {
@@ -454,31 +694,124 @@ class _InputCard extends StatelessWidget {
             child: TextField(
               controller: controller,
               focusNode: focusNode,
+              readOnly: listening,
               textInputAction: TextInputAction.done,
               textCapitalization: TextCapitalization.sentences,
               onSubmitted: (_) => onSubmit(),
               onTapOutside: (_) => focusNode.unfocus(),
               style: Theme.of(context).textTheme.bodyLarge,
-              decoration: const InputDecoration(
-                hintText: 'Artikel hinzufügen',
-                contentPadding: EdgeInsets.symmetric(vertical: 14),
+              decoration: InputDecoration(
+                hintText: listening ? 'Ich höre zu …' : 'Artikel hinzufügen',
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 isCollapsed: true,
               ),
             ),
           ),
           ListenableBuilder(
             listenable: controller,
-            builder: (context, _) => controller.text.trim().isEmpty
-                ? const SizedBox(width: 12)
-                : IconButton(
-                    tooltip: 'Hinzufügen',
-                    onPressed: onSubmit,
-                    icon: Icon(Icons.add_circle_rounded, color: colors.primary),
+            builder: (context, _) {
+              if (listening) {
+                return IconButton(
+                  tooltip: 'Spracheingabe beenden',
+                  onPressed: onMicrophone,
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.error,
+                    foregroundColor: colors.onError,
                   ),
+                  icon: const Icon(Icons.mic_rounded),
+                );
+              }
+              if (controller.text.trim().isNotEmpty) {
+                return IconButton(
+                  tooltip: 'Hinzufügen',
+                  onPressed: onSubmit,
+                  icon: Icon(Icons.add_circle_rounded, color: colors.primary),
+                );
+              }
+              if (onMicrophone != null) {
+                return IconButton(
+                  tooltip: 'Spracheingabe',
+                  onPressed: onMicrophone,
+                  icon: Icon(Icons.mic_none_rounded, color: colors.primary),
+                );
+              }
+              return const SizedBox(width: 12);
+            },
           ),
         ],
       ),
     );
+  }
+}
+
+/// Per Sprache erkannte Artikel über dem Eingabefeld: Tippen wählt einen
+/// Artikel ab (oder wieder an), „Hinzufügen“ übernimmt die ausgewählten.
+class _SpokenPreview extends StatelessWidget {
+  const _SpokenPreview({
+    required this.entries,
+    required this.unselected,
+    required this.onToggle,
+    required this.onAdd,
+    required this.onDiscard,
+  });
+
+  final List<ShoppingEntry> entries;
+  final Set<int> unselected;
+  final ValueChanged<int> onToggle;
+  final VoidCallback? onAdd;
+  final VoidCallback onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = entries.length - unselected.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var i = 0; i < entries.length; i++)
+                FilterChip(
+                  label: Text(_label(entries[i])),
+                  selected: !unselected.contains(i),
+                  onSelected: (_) => onToggle(i),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: onDiscard,
+                  child: const Text('Verwerfen'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: onAdd,
+                  child: Text(
+                    'Hinzufügen',
+                    semanticsLabel: count == 1
+                        ? '1 Artikel hinzufügen'
+                        : '$count Artikel hinzufügen',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _label(ShoppingEntry entry) {
+    final quantity = Quantities.formatStored(entry.quantity, entry.unit);
+    return quantity.isEmpty ? entry.name : '$quantity ${entry.name}';
   }
 }
 
