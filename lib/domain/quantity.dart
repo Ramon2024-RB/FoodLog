@@ -1,0 +1,270 @@
+/// Mengenangaben in Zutatenzeilen: Erkennen, Skalieren, Runden, Anzeigen.
+///
+/// Wird von der Rezeptansicht (Portionen umrechnen), vom Rezept-Editor
+/// (Zeile in Menge, Einheit und Zutat zerlegen) und vom Vorratsabgleich
+/// gemeinsam genutzt.
+library;
+
+import 'units.dart';
+
+/// Eine Menge, optional als Spanne („1–2").
+class Amount {
+  const Amount(this.value, [this.upper]);
+
+  final double value;
+
+  /// Obere Grenze einer Spanne, sonst `null`.
+  final double? upper;
+
+  bool get isRange => upper != null;
+
+  /// Für den Vorratsabgleich zählt bei Spannen die größere Menge.
+  double get maximum => upper ?? value;
+
+  Amount scaled(double factor) =>
+      Amount(value * factor, upper == null ? null : upper! * factor);
+}
+
+/// Eine zerlegte Zutatenzeile wie „1 1/2 EL Olivenöl".
+class IngredientLine {
+  const IngredientLine({
+    required this.original,
+    required this.amount,
+    required this.amountText,
+    required this.unit,
+    required this.name,
+  });
+
+  /// Unveränderter Text der Zeile.
+  final String original;
+
+  /// Erkannte Menge oder `null`, wenn die Zeile keine Zahl enthält.
+  final Amount? amount;
+
+  /// Mengenangabe so, wie sie eingegeben wurde (z. B. „1 1/2" oder „½").
+  final String amountText;
+
+  /// Kanonische Einheit oder `null`.
+  final String? unit;
+
+  /// Zutat ohne Menge und Einheit.
+  final String name;
+
+  /// Prise, Messerspitze und „nach Geschmack" werden nicht skaliert.
+  bool get isScalable {
+    if (amount == null) return false;
+    if (unit != null && Units.kindOf(unit!) == UnitKind.pinch) return false;
+    return !_toTaste.hasMatch(name);
+  }
+
+  static final RegExp _toTaste = RegExp(
+    r'nach\s+geschmack|nach\s+belieben',
+    caseSensitive: false,
+  );
+}
+
+abstract final class Quantities {
+  static const Map<String, double> _unicodeFractions = {
+    '½': 1 / 2,
+    '⅓': 1 / 3,
+    '⅔': 2 / 3,
+    '¼': 1 / 4,
+    '¾': 3 / 4,
+    '⅕': 1 / 5,
+    '⅖': 2 / 5,
+    '⅗': 3 / 5,
+    '⅘': 4 / 5,
+    '⅙': 1 / 6,
+    '⅚': 5 / 6,
+    '⅐': 1 / 7,
+    '⅛': 1 / 8,
+    '⅜': 3 / 8,
+    '⅝': 5 / 8,
+    '⅞': 7 / 8,
+    '⅑': 1 / 9,
+    '⅒': 1 / 10,
+  };
+
+  // Eine einzelne Zahl: gemischter Bruch („1 1/2", „1½"), Bruch („1/2",
+  // auch mit Bruchstrich ⁄), Unicode-Bruch („½") oder Dezimalzahl („1,5").
+  static const String _fractionChars = '½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅐⅛⅜⅝⅞⅑⅒';
+  static const String _number =
+      '(?:\\d+\\s+\\d+\\s*[/⁄]\\s*\\d+'
+      '|\\d+\\s*[$_fractionChars]'
+      '|\\d+\\s*[/⁄]\\s*\\d+'
+      '|[$_fractionChars]'
+      '|\\d+(?:[.,]\\d+)?)';
+
+  static final RegExp _leadingAmount = RegExp(
+    '^($_number(?:\\s*[-–—]\\s*$_number)?)',
+  );
+
+  /// Wandelt eine einzelne Mengenangabe in eine Zahl um.
+  static double? parseNumber(String input) {
+    final text = input.trim();
+    if (text.isEmpty) return null;
+
+    final mixed = RegExp(r'^(\d+)\s+(\d+)\s*[/⁄]\s*(\d+)$').firstMatch(text);
+    if (mixed != null) {
+      final fraction = _fraction(mixed.group(2)!, mixed.group(3)!);
+      if (fraction == null) return null;
+      return double.parse(mixed.group(1)!) + fraction;
+    }
+
+    final simple = RegExp(r'^(\d+)\s*[/⁄]\s*(\d+)$').firstMatch(text);
+    if (simple != null) return _fraction(simple.group(1)!, simple.group(2)!);
+
+    final unicode = RegExp('^(\\d*)\\s*([$_fractionChars])\$').firstMatch(text);
+    if (unicode != null) {
+      final whole = unicode.group(1)!.isEmpty
+          ? 0.0
+          : double.parse(unicode.group(1)!);
+      return whole + _unicodeFractions[unicode.group(2)!]!;
+    }
+
+    if (!RegExp(r'^\d+(?:[.,]\d+)?$').hasMatch(text)) return null;
+    return double.tryParse(text.replaceAll(',', '.'));
+  }
+
+  static double? _fraction(String numerator, String denominator) {
+    final bottom = double.parse(denominator);
+    if (bottom == 0) return null;
+    return double.parse(numerator) / bottom;
+  }
+
+  /// Wandelt eine Mengenangabe inklusive Spanne („1-2", „1–2") um.
+  static Amount? parseAmount(String input) {
+    final parts = input.trim().split(RegExp(r'\s*[-–—]\s*'));
+    if (parts.length > 2) return null;
+    final first = parseNumber(parts.first);
+    if (first == null) return null;
+    if (parts.length == 1) return Amount(first);
+    final second = parseNumber(parts.last);
+    if (second == null || second < first) return null;
+    return Amount(first, second);
+  }
+
+  /// Zerlegt eine Zutatenzeile in Menge, Einheit und Zutat.
+  static IngredientLine parseLine(String text) {
+    final clean = text.trim();
+    final match = _leadingAmount.firstMatch(clean);
+    final amount = match == null ? null : parseAmount(match.group(1)!);
+    if (match == null || amount == null || amount.value <= 0) {
+      return IngredientLine(
+        original: clean,
+        amount: null,
+        amountText: '',
+        unit: null,
+        name: clean,
+      );
+    }
+    final amountText = match.group(1)!.trim();
+    final rest = clean.substring(match.end).trim();
+
+    // Einheit direkt an der Zahl („250g") oder als eigenes Wort („250 g").
+    final unitMatch = RegExp(r'^(\S+)\s*(.*)$').firstMatch(rest);
+    if (unitMatch != null) {
+      final unit = Units.normalize(unitMatch.group(1)!);
+      final name = unitMatch.group(2)!.trim();
+      if (unit != null && name.isNotEmpty) {
+        return IngredientLine(
+          original: clean,
+          amount: amount,
+          amountText: amountText,
+          unit: unit,
+          name: name,
+        );
+      }
+    }
+    return IngredientLine(
+      original: clean,
+      amount: amount,
+      amountText: amountText,
+      unit: null,
+      name: rest,
+    );
+  }
+
+  /// Zahl für die Anzeige: höchstens zwei Nachkommastellen, deutsches Komma.
+  static String formatNumber(double value) {
+    final rounded = (value * 100).round() / 100;
+    if (rounded == rounded.roundToDouble()) {
+      return rounded.round().toString();
+    }
+    return rounded
+        .toStringAsFixed(2)
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceAll('.', ',');
+  }
+
+  /// Rundet auf ein Vielfaches von [step]; positive Mengen werden nie zu 0.
+  static double _roundTo(double value, double step) {
+    final rounded = (value / step).round() * step;
+    return rounded <= 0 && value > 0 ? step : rounded;
+  }
+
+  /// Rundet eine skalierte Menge küchentauglich und wählt die passende
+  /// Einheit (z. B. 1500 g → 1,5 kg). [unit] ist kanonisch oder `null`.
+  static ({double value, String? unit}) roundForKitchen(
+    double value,
+    String? unit,
+  ) {
+    if (unit == null) return (value: _roundTo(value, 0.5), unit: null);
+    switch (Units.kindOf(unit)) {
+      case UnitKind.mass:
+      case UnitKind.volume:
+        final base = Units.toBase(value, unit)!;
+        final isMass = base.unit == Units.gram;
+        if (base.value >= 1000) {
+          return (
+            value: _roundTo(base.value / 1000, 0.01),
+            unit: isMass ? Units.kilogram : Units.liter,
+          );
+        }
+        return (
+          value: base.value < 10
+              ? _roundTo(base.value, 0.5)
+              : _roundTo(base.value, 1),
+          unit: base.unit,
+        );
+      case UnitKind.spoon:
+        return (value: _roundTo(value, value < 1 ? 0.25 : 0.5), unit: unit);
+      case UnitKind.count:
+        return (value: _roundTo(value, 0.5), unit: unit);
+      case UnitKind.pinch:
+        return (value: value, unit: unit);
+    }
+  }
+
+  /// Text einer gerundeten Menge mit Einheit, z. B. „1,5 kg" oder „1–2".
+  static String formatAmount(Amount amount, String? unit) {
+    final lower = roundForKitchen(amount.value, unit);
+    var text = formatNumber(lower.value);
+    var displayUnit = lower.unit;
+    if (amount.upper != null) {
+      final upper = roundForKitchen(amount.upper!, unit);
+      if (upper.unit == lower.unit) {
+        text = upper.value == lower.value
+            ? text
+            : '$text–${formatNumber(upper.value)}';
+      } else {
+        // Untere und obere Grenze landen in verschiedenen Einheiten
+        // (z. B. 800 g–1,2 kg): beide Grenzen vollständig anzeigen.
+        text = '$text ${lower.unit}–${formatNumber(upper.value)}';
+        displayUnit = upper.unit;
+      }
+    }
+    return displayUnit == null ? text : '$text $displayUnit';
+  }
+
+  /// Rechnet eine Zutatenzeile von [original] auf [target] Portionen um.
+  /// Zeilen ohne Menge, mit Prise/Msp. oder „nach Geschmack" bleiben
+  /// unverändert.
+  static String scaleIngredient(String text, int original, int target) {
+    if (original <= 0 || original == target) return text;
+    final line = parseLine(text);
+    if (!line.isScalable) return text;
+    final scaled = line.amount!.scaled(target / original);
+    return '${formatAmount(scaled, line.unit)} ${line.name}'.trim();
+  }
+}
