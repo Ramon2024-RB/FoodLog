@@ -112,15 +112,19 @@ class PlanSlotRow extends StatelessWidget {
       children: [
         row,
         Padding(
-          padding: const EdgeInsets.fromLTRB(72, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(72, 0, 8, 12),
           child: Wrap(
-            spacing: 8,
+            spacing: 0,
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (isRecipe && onCook != null)
                 FilledButton.icon(
-                  style: tonalButtonStyle(context),
+                  style: tonalButtonStyle(context).copyWith(
+                    padding: const WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 14),
+                    ),
+                  ),
                   onPressed: onCook,
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: Text(
