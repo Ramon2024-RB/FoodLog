@@ -3,6 +3,10 @@
         android:label="FoodLog"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Zeigt geplante Mitteilungen der Kochtimer an. -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

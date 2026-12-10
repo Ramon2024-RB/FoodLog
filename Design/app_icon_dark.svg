@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- FoodLog App-Icon, dunkle Variante (ab iOS 18). Flach, ohne Text, ohne Schatten.
+       Weißes Schneidebrett mit Griffloch, Gabel und Messer als Aussparung, hellgrünes Blatt.
+       Farben: Hintergrund #1D3A28 bis #0F1612, Brett #6FD49A, Blatt #C8F5D6. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1D3A28"/>
+      <stop offset="1" stop-color="#0F1612"/>
+    </linearGradient>
+    <mask id="board" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <!-- Brett: Körper und Griff -->
+      <rect x="225" y="307" width="574" height="553" rx="123" fill="#FFFFFF"/>
+      <rect x="430" y="184" width="164" height="164" rx="82" fill="#FFFFFF"/>
+      <g fill="#000000">
+        <!-- Griffloch -->
+        <circle cx="512" cy="240" r="30"/>
+        <!-- Gabel: Zinken, Kopf, Stiel -->
+        <rect x="371" y="390" width="16" height="90" rx="8"/>
+        <rect x="397" y="390" width="16" height="90" rx="8"/>
+        <rect x="423" y="390" width="16" height="90" rx="8"/>
+        <rect x="449" y="390" width="16" height="90" rx="8"/>
+        <path d="M371 470 H467 V540 Q467 580 427 580 H411 Q371 580 371 540 Z"/>
+        <rect x="401" y="560" width="36" height="230" rx="18"/>
+        <!-- Messer: Klinge mit gebogenem Rücken, Griff -->
+        <path d="M580 396 Q580 390 586 390 A42 42 0 0 1 628 432 V604 Q628 610 622 610 H586 Q580 610 580 604 Z"/>
+        <rect x="586" y="600" width="36" height="190" rx="18"/>
+      </g>
+    </mask>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="#6FD49A" mask="url(#board)"/>
+
+  <!-- Blatt mit Ader -->
+  <path d="M640 290 Q700 120 860 130 Q830 290 640 290 Z" fill="#C8F5D6"/>
+  <line x1="668" y1="268" x2="812" y2="166" stroke="#1E7A47" stroke-width="12" stroke-linecap="round"/>
+</svg>

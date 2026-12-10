@@ -400,7 +400,7 @@ Fußzeilen im Vorratseintrag: Verbrauchsdatum „Für leicht verderbliche Lebens
 Fisch. Nach Ablauf nicht mehr essen.“ – MHD „Nach Ablauf oft noch genießbar. Aussehen, Geruch und
 Geschmack prüfen.“ Grenzen: Verbrauchsdatum ≤ 2 Tage, MHD ≤ 3 Tage (`ShelfLife`).
 
-Dialogtexte: „Rezept löschen?“ – „Es wird auch aus dem Essensplan entfernt.“ · „Ordner löschen?“ – „Die
+Dialogtexte: „Rezept löschen?“ – „Geplante Mahlzeiten bleiben mit dem Namen erhalten.“ · „Ordner löschen?“ – „Die
 Rezepte bleiben erhalten.“ · „Alle Artikel löschen?“ – Button „Alle löschen“ · Speichern fehlgeschlagen:
 SnackBar „Das konnte nicht gespeichert werden. Bitte versuche es noch einmal.“
 
