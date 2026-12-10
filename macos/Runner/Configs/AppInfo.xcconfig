@@ -8,7 +8,7 @@
 PRODUCT_NAME = foodlog
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = de.nicoalbert.foodlog
+PRODUCT_BUNDLE_IDENTIFIER = com.ramorift.foodlog
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 de.nicoalbert. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 com.ramorift. All rights reserved.
