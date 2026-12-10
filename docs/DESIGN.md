@@ -311,7 +311,9 @@ Abschnitt „Hinweis“: „Die Angaben zur Haltbarkeit ersetzen nicht die eigen
 - **Timer:** Zeitangaben im Text („10 Minuten“, „1 Std.“) erzeugen Button „Timer 10:00“ (`timer`,
   sekundär, Höhe 44). Laufender Timer als Kapsel oben unter dem Fortschritt („Schritt 3 · 07:42“, Tippen =
   Pause/Fortsetzen, Kontextmenü „Abbrechen“), mehrere Timer nebeneinander. Bei Ablauf: Haptik + Ton,
-  Kapsel `danger`, Text „Zeit um“.
+  Kapsel `danger`, Text „Zeit um“. Zusätzlich lokale Mitteilung (auch bei gesperrtem Bildschirm):
+  Titel „Timer abgelaufen“, Text „<Rezeptname> · Schritt 3“. Erlaubnis für Mitteilungen erst beim ersten
+  Start eines Timers erfragen, nie beim App-Start. Ohne Erlaubnis läuft der Timer nur in der App.
 - **Navigation:** unten zwei Buttons nebeneinander, Höhe 56, Abstand 12: „Zurück“ (grau, `tertiarySystemFill`)
   und „Weiter“ (primär). Im letzten Schritt wird „Weiter“ zu „Fertig gekocht“ → Vorratsabzug-Sheet (4.6).
   Wischen links/rechts wechselt ebenfalls den Schritt.
@@ -363,3 +365,18 @@ Hinweise:
 - Alle Elemente liegen innerhalb 10–90 % der Fläche (Sicherheitsabstand für Maske und kleine Größen).
 - Prüfen in 60 × 60, 120 × 120 und 180 × 180 px: Besteck muss als Gabel und Messer erkennbar bleiben.
 - Ausgabe: `icon-1024.png`, RGB ohne Alphakanal; weitere Größen erzeugt das Build-Werkzeug.
+
+### 8.1 Varianten Dunkel und Getönt (iOS 18+)
+- **Dunkel:** Hintergrund Verlauf `#16301F` → `#0B1A11` (gleiche Richtung wie hell), Brett `#30D158`,
+  Aussparungen und Blatt wie hell (Blatt `#A8E6C1`). Datei `icon-1024-dark.png`, mit Alphakanal erlaubt.
+- **Getönt:** Graustufen-Bild: Hintergrund transparent, Brett Weiß, Blatt 60 % Grau; iOS färbt selbst ein.
+  Datei `icon-1024-tinted.png`.
+- Im Asset-Katalog als `appearances` (`luminosity: dark` bzw. `tinted`) des 1024er-Eintrags hinterlegen.
+
+## 9. Festgelegte Entscheidungen (Stand 1.0)
+- Kochmodus-Timer melden sich zusätzlich per lokaler Mitteilung (siehe 6).
+- App-Icon in hell, dunkel und getönt (siehe 8, 8.1).
+- Über-Seite: Version, Datenschutztext, Haltbarkeitshinweis. Impressum und Kontakt erst, wenn die Angaben
+  feststehen.
+- Reihenfolge der Abteilungen in der Einkaufsliste ist in 1.0 fest; eigenes Umsortieren folgt später.
+
