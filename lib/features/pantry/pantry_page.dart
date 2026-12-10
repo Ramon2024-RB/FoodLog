@@ -1,13 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:uuid/uuid.dart';
 
-import '../shopping/shopping_storage.dart';
-
-// FoodLog 0.8: Vorratsverwaltung mit Mengensteuerung und Einkaufsliste.
-// Die vorhandene Tabelle pantry_items und alle Rezepte bleiben unverändert.
+import '../../data/models/pantry_item.dart';
+import '../../data/pantry_storage.dart';
+import '../../domain/quantity.dart';
+import '../../domain/units.dart';
 
 const _categories = <String>[
   'Obst & Gemüse',
@@ -28,49 +25,24 @@ const _locations = <String>[
   'Sonstiges',
 ];
 
-const _units = <String>[
-  'Stück',
-  'g',
-  'kg',
-  'ml',
-  'l',
-  'Packung',
-  'Dose',
-  'Glas',
-  'Bund',
-];
-
 DateTime _dateOnly(DateTime date) => DateTime(date.year, date.month, date.day);
-
-String _dateToDb(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-'
-    '${date.month.toString().padLeft(2, '0')}-'
-    '${date.day.toString().padLeft(2, '0')}';
 
 String _displayDate(DateTime date) =>
     '${date.day.toString().padLeft(2, '0')}.'
     '${date.month.toString().padLeft(2, '0')}.${date.year}';
 
-String _displayQuantity(double value) {
-  final whole = value.truncateToDouble();
-  if (value == whole) return whole.toInt().toString();
-  return value.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '').replaceAll('.', ',');
-}
-
 double _quantityStep(String unit) {
   switch (unit) {
-    case 'g':
-    case 'ml':
+    case Units.gram:
+    case Units.milliliter:
       return 50;
-    case 'kg':
-    case 'l':
+    case Units.kilogram:
+    case Units.liter:
       return 0.1;
     default:
       return 1;
   }
 }
-
-double _roundQuantity(double value) => (value * 1000).round() / 1000;
 
 IconData _categoryIcon(String category) {
   switch (category) {
@@ -92,183 +64,6 @@ IconData _categoryIcon(String category) {
       return Icons.ac_unit_outlined;
     default:
       return Icons.kitchen_outlined;
-  }
-}
-
-class PantryItem {
-  const PantryItem({
-    required this.id,
-    required this.name,
-    required this.quantity,
-    required this.unit,
-    required this.category,
-    required this.location,
-    required this.note,
-    required this.bestBefore,
-    required this.createdAt,
-    required this.updatedAt,
-  });
-
-  final String id;
-  final String name;
-  final double quantity;
-  final String unit;
-  final String category;
-  final String location;
-  final String note;
-  final DateTime? bestBefore;
-  final DateTime createdAt;
-  final DateTime updatedAt;
-
-  PantryItem withQuantity(double newQuantity) => PantryItem(
-        id: id,
-        name: name,
-        quantity: newQuantity,
-        unit: unit,
-        category: category,
-        location: location,
-        note: note,
-        bestBefore: bestBefore,
-        createdAt: createdAt,
-        updatedAt: DateTime.now(),
-      );
-}
-
-class PantryStorage {
-  sqlite.Database? _database;
-
-  Future<void> initialize() async {
-    if (_database != null) return;
-    final directory = await getApplicationDocumentsDirectory();
-    final path = p.join(directory.path, 'foodlog_pantry.db');
-    final database = sqlite.sqlite3.open(path);
-    try {
-      database.execute('''
-        CREATE TABLE IF NOT EXISTS pantry_items (
-          id TEXT PRIMARY KEY,
-          name TEXT NOT NULL,
-          quantity REAL NOT NULL,
-          unit TEXT NOT NULL,
-          category TEXT NOT NULL,
-          location TEXT NOT NULL,
-          note TEXT NOT NULL DEFAULT '',
-          best_before TEXT,
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL
-        )
-      ''');
-      ShoppingStorage.ensureSchema(database);
-      _database = database;
-    } catch (_) {
-      database.close();
-      rethrow;
-    }
-  }
-
-  sqlite.Database get _db {
-    final database = _database;
-    if (database == null) {
-      throw StateError('Die Vorratsdatenbank ist nicht geöffnet.');
-    }
-    return database;
-  }
-
-  List<PantryItem> getItems() {
-    final rows = _db.select('''
-      SELECT id, name, quantity, unit, category, location, note,
-             best_before, created_at, updated_at
-      FROM pantry_items
-      ORDER BY updated_at DESC, name COLLATE NOCASE ASC
-    ''');
-    return rows.map((row) {
-      final bestBeforeString = row['best_before'] as String?;
-      return PantryItem(
-        id: row['id'] as String,
-        name: row['name'] as String,
-        quantity: (row['quantity'] as num).toDouble(),
-        unit: row['unit'] as String,
-        category: row['category'] as String,
-        location: row['location'] as String,
-        note: row['note'] as String,
-        bestBefore: bestBeforeString == null
-            ? null
-            : DateTime.tryParse(bestBeforeString),
-        createdAt: DateTime.parse(row['created_at'] as String),
-        updatedAt: DateTime.parse(row['updated_at'] as String),
-      );
-    }).toList();
-  }
-
-  void save(PantryItem item) {
-    _db.execute(
-      '''
-      INSERT OR REPLACE INTO pantry_items
-        (id, name, quantity, unit, category, location,
-         note, best_before, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ''',
-      [
-        item.id,
-        item.name,
-        item.quantity,
-        item.unit,
-        item.category,
-        item.location,
-        item.note,
-        item.bestBefore == null ? null : _dateToDb(item.bestBefore!),
-        item.createdAt.toIso8601String(),
-        item.updatedAt.toIso8601String(),
-      ],
-    );
-  }
-
-  // Mengenänderungen und das Vormerken eines Nachkaufs werden gemeinsam
-  // in einer Transaktion gespeichert. Bei Fehlern bleibt alles unverändert.
-  void consume(PantryItem item, double amount, {bool toShoppingList = false}) {
-    if (!amount.isFinite || amount <= 0) {
-      throw ArgumentError('Ungültige Verbrauchsmenge.');
-    }
-    final database = _db;
-    database.execute('BEGIN IMMEDIATE');
-    try {
-      final rows = database.select(
-        'SELECT quantity FROM pantry_items WHERE id = ?', [item.id],
-      );
-      if (rows.isEmpty) {
-        throw StateError('Lebensmittel nicht mehr vorhanden.');
-      }
-      final current = (rows.first['quantity'] as num).toDouble();
-      final remaining = _roundQuantity(current - amount);
-      if (remaining <= 0) {
-        database.execute('DELETE FROM pantry_items WHERE id = ?', [item.id]);
-        if (toShoppingList) {
-          ShoppingStorage.addOrMerge(
-            database,
-            name: item.name,
-            quantity: current,
-            unit: item.unit,
-          );
-        }
-      } else {
-        database.execute(
-          'UPDATE pantry_items SET quantity = ?, updated_at = ? WHERE id = ?',
-          [remaining, DateTime.now().toIso8601String(), item.id],
-        );
-      }
-      database.execute('COMMIT');
-    } catch (_) {
-      database.execute('ROLLBACK');
-      rethrow;
-    }
-  }
-
-  void delete(String id) {
-    _db.execute('DELETE FROM pantry_items WHERE id = ?', [id]);
-  }
-
-  void dispose() {
-    _database?.close();
-    _database = null;
   }
 }
 
@@ -304,10 +99,7 @@ class _PantryPageState extends State<PantryPage> {
   Future<void> _initialize() async {
     try {
       await _storage.initialize();
-      if (!mounted) {
-        _storage.dispose();
-        return;
-      }
+      if (!mounted) return;
       _reload();
     } catch (error) {
       if (!mounted) return;
@@ -339,7 +131,6 @@ class _PantryPageState extends State<PantryPage> {
   @override
   void dispose() {
     _searchController.dispose();
-    _storage.dispose();
     super.dispose();
   }
 
@@ -349,7 +140,8 @@ class _PantryPageState extends State<PantryPage> {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => _PantryEditorSheet(existing: existing, idGenerator: _uuid),
+      builder: (_) =>
+          _PantryEditorSheet(existing: existing, idGenerator: _uuid),
     );
     if (!mounted || item == null) return;
     try {
@@ -358,9 +150,11 @@ class _PantryPageState extends State<PantryPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(existing == null
-              ? '${item.name} zum Vorrat hinzugefügt'
-              : '${item.name} aktualisiert'),
+          content: Text(
+            existing == null
+                ? '${item.name} zum Vorrat hinzugefügt'
+                : '${item.name} aktualisiert',
+          ),
         ),
       );
     } catch (error) {
@@ -373,9 +167,8 @@ class _PantryPageState extends State<PantryPage> {
 
   void _showActionError(Object error) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Aktion fehlgeschlagen: $error')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text('Aktion fehlgeschlagen: $error')));
   }
 
   Future<void> _quickAdd() async {
@@ -401,9 +194,11 @@ class _PantryPageState extends State<PantryPage> {
 
   void _increase(PantryItem item) {
     try {
-      _storage.save(item.withQuantity(
-        _roundQuantity(item.quantity + _quantityStep(item.unit)),
-      ));
+      _storage.save(
+        item.withQuantity(
+          PantryStorage.roundQuantity(item.quantity + _quantityStep(item.unit)),
+        ),
+      );
       _reload();
     } catch (error) {
       _showActionError(error);
@@ -447,9 +242,11 @@ class _PantryPageState extends State<PantryPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(addShopping
-              ? '${item.name} auf die Einkaufsliste gesetzt'
-              : '${item.name}: Verbrauch gespeichert'),
+          content: Text(
+            addShopping
+                ? '${item.name} auf die Einkaufsliste gesetzt'
+                : '${item.name}: Verbrauch gespeichert',
+          ),
         ),
       );
     } catch (error) {
@@ -492,14 +289,13 @@ class _PantryPageState extends State<PantryPage> {
       _storage.delete(item.id);
       _reload();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${item.name} entfernt')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('${item.name} entfernt')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Löschen fehlgeschlagen: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Löschen fehlgeschlagen: $error')));
     }
   }
 
@@ -509,7 +305,8 @@ class _PantryPageState extends State<PantryPage> {
       if (_onlyUrgent) {
         final bestBefore = item.bestBefore;
         if (bestBefore == null ||
-            _dateOnly(bestBefore).difference(_dateOnly(DateTime.now())).inDays > 3) {
+            _dateOnly(bestBefore).difference(_dateOnly(DateTime.now())).inDays >
+                3) {
           return false;
         }
       }
@@ -530,7 +327,9 @@ class _PantryPageState extends State<PantryPage> {
       case _PantrySort.recentlyUpdated:
         visible.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       case _PantrySort.name:
-        visible.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        visible.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
       case _PantrySort.bestBefore:
         visible.sort((a, b) {
           if (a.bestBefore == null && b.bestBefore == null) {
@@ -547,13 +346,17 @@ class _PantryPageState extends State<PantryPage> {
   int get _expiredCount => _items.where((item) {
     if (item.bestBefore == null) return false;
     return _dateOnly(item.bestBefore!)
-        .difference(_dateOnly(DateTime.now())).inDays < 0;
+            .difference(_dateOnly(DateTime.now()))
+            .inDays <
+        0;
   }).length;
 
   int get _dueSoonCount => _items.where((item) {
     final bestBefore = item.bestBefore;
     if (bestBefore == null) return false;
-    final days = _dateOnly(bestBefore).difference(_dateOnly(DateTime.now())).inDays;
+    final days = _dateOnly(bestBefore)
+        .difference(_dateOnly(DateTime.now()))
+        .inDays;
     return days <= 3;
   }).length;
 
@@ -569,7 +372,9 @@ class _PantryPageState extends State<PantryPage> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -578,9 +383,8 @@ class _PantryPageState extends State<PantryPage> {
             const SizedBox(height: 10),
             Text(
               value,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.w800),
             ),
             Text(label, style: Theme.of(context).textTheme.bodySmall),
           ],
@@ -590,9 +394,11 @@ class _PantryPageState extends State<PantryPage> {
   }
 
   Widget _filters() {
-    final hasFilters = _selectedCategory != null ||
+    final hasFilters =
+        _selectedCategory != null ||
         _selectedLocation != null ||
-        _search.isNotEmpty || _onlyUrgent;
+        _search.isNotEmpty ||
+        _onlyUrgent;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -625,7 +431,10 @@ class _PantryPageState extends State<PantryPage> {
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Kategorie',
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
                 ),
                 items: [
                   const DropdownMenuItem(value: '', child: Text('Alle')),
@@ -637,7 +446,9 @@ class _PantryPageState extends State<PantryPage> {
                   ),
                 ],
                 onChanged: (value) => setState(() {
-                  _selectedCategory = value == null || value.isEmpty ? null : value;
+                  _selectedCategory = value == null || value.isEmpty
+                      ? null
+                      : value;
                 }),
               ),
             ),
@@ -649,7 +460,10 @@ class _PantryPageState extends State<PantryPage> {
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Lagerort',
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
                 ),
                 items: [
                   const DropdownMenuItem(value: '', child: Text('Alle')),
@@ -661,7 +475,9 @@ class _PantryPageState extends State<PantryPage> {
                   ),
                 ],
                 onChanged: (value) => setState(() {
-                  _selectedLocation = value == null || value.isEmpty ? null : value;
+                  _selectedLocation = value == null || value.isEmpty
+                      ? null
+                      : value;
                 }),
               ),
             ),
@@ -698,10 +514,7 @@ class _PantryPageState extends State<PantryPage> {
                   value: _PantrySort.recentlyUpdated,
                   child: Text('Zuletzt bearbeitet'),
                 ),
-                PopupMenuItem(
-                  value: _PantrySort.name,
-                  child: Text('Name A–Z'),
-                ),
+                PopupMenuItem(value: _PantrySort.name, child: Text('Name A–Z')),
                 PopupMenuItem(
                   value: _PantrySort.bestBefore,
                   child: Text('MHD zuerst'),
@@ -730,8 +543,8 @@ class _PantryPageState extends State<PantryPage> {
     final days = item.bestBefore == null
         ? null
         : _dateOnly(item.bestBefore!)
-            .difference(_dateOnly(DateTime.now()))
-            .inDays;
+              .difference(_dateOnly(DateTime.now()))
+              .inDays;
     String? dateInfo;
     Color? dateColor;
     if (days != null) {
@@ -762,94 +575,102 @@ class _PantryPageState extends State<PantryPage> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primaryContainer.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Icon(
-                  _categoryIcon(item.category),
-                  color: theme.colorScheme.primary,
-                  size: 25,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer.withValues(
+                        alpha: 0.55,
                       ),
+                      borderRadius: BorderRadius.circular(15),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${item.location} · ${item.category}',
-                      style: theme.textTheme.bodySmall,
+                    child: Icon(
+                      _categoryIcon(item.category),
+                      color: theme.colorScheme.primary,
+                      size: 25,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${_displayQuantity(item.quantity)} ${item.unit} vorhanden',
-                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    if (dateInfo != null) ...[
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(Icons.event_outlined, size: 15, color: dateColor),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              dateInfo,
-                              style: theme.textTheme.bodySmall?.copyWith(
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${item.location} · ${item.category}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${Quantities.formatNumber(item.quantity)} ${item.unit} vorhanden',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (dateInfo != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.event_outlined,
+                                size: 15,
                                 color: dateColor,
-                                fontWeight: days != null && days <= 3
-                                    ? FontWeight.w700
-                                    : FontWeight.normal,
                               ),
-                            ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  dateInfo,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: dateColor,
+                                    fontWeight: days != null && days <= 3
+                                        ? FontWeight.w700
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Aktionen für ${item.name}',
+                    onSelected: (action) {
+                      if (action == 'edit') {
+                        _openEditor(item);
+                      } else if (action == 'delete') {
+                        _deleteItem(item);
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: ListTile(
+                          dense: true,
+                          leading: Icon(Icons.edit_outlined),
+                          title: Text('Bearbeiten'),
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: ListTile(
+                          dense: true,
+                          leading: Icon(Icons.delete_outline),
+                          title: Text('Entfernen'),
+                        ),
                       ),
                     ],
-                  ],
-                ),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Aktionen für ${item.name}',
-                onSelected: (action) {
-                  if (action == 'edit') {
-                    _openEditor(item);
-                  } else if (action == 'delete') {
-                    _deleteItem(item);
-                  }
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(Icons.edit_outlined),
-                      title: Text('Bearbeiten'),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    child: ListTile(
-                      dense: true,
-                      leading: Icon(Icons.delete_outline),
-                      title: Text('Entfernen'),
-                    ),
                   ),
                 ],
-              ),
-              ],
               ),
               const Divider(height: 18),
               Wrap(
@@ -858,11 +679,14 @@ class _PantryPageState extends State<PantryPage> {
                 spacing: 6,
                 runSpacing: 4,
                 children: [
-                  Text('Schritt: ${_displayQuantity(_quantityStep(item.unit))} ${item.unit}',
-                    style: theme.textTheme.bodySmall),
+                  Text(
+                    'Schritt: ${Quantities.formatNumber(_quantityStep(item.unit))} ${item.unit}',
+                    style: theme.textTheme.bodySmall,
+                  ),
                   IconButton.filledTonal(
                     tooltip: 'Menge verringern',
-                    onPressed: () => _consumeAmount(item, _quantityStep(item.unit)),
+                    onPressed: () =>
+                        _consumeAmount(item, _quantityStep(item.unit)),
                     icon: const Icon(Icons.remove),
                   ),
                   IconButton.filledTonal(
@@ -930,9 +754,8 @@ class _PantryPageState extends State<PantryPage> {
         children: [
           Text(
             'Mein Vorrat',
-            style: Theme.of(context).textTheme.headlineLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+            style: Theme.of(context).textTheme.headlineLarge
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 6),
           Text(
@@ -970,9 +793,8 @@ class _PantryPageState extends State<PantryPage> {
               child: Text(
                 '$_expiredCount Lebensmittel mit überschrittenem MHD. '
                 'Bitte Zustand prüfen – MHD bedeutet nicht automatisch verdorben.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: Theme.of(context).colorScheme.error),
               ),
             ),
           if (hasAny)
@@ -1026,9 +848,8 @@ class _PantryPageState extends State<PantryPage> {
                   const SizedBox(height: 18),
                   Text(
                     'Dein Vorrat ist noch leer',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
                   const Text(
@@ -1076,10 +897,10 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
     final existing = widget.existing;
     _nameController = TextEditingController(text: existing?.name ?? '');
     _quantityController = TextEditingController(
-      text: existing == null ? '1' : _displayQuantity(existing.quantity),
+      text: existing == null ? '1' : Quantities.formatNumber(existing.quantity),
     );
     _noteController = TextEditingController(text: existing?.note ?? '');
-    _unit = _units.contains(existing?.unit) ? existing!.unit : 'Stück';
+    _unit = Units.selectionFor(existing?.unit);
     _category = _categories.contains(existing?.category)
         ? existing!.category
         : 'Sonstiges';
@@ -1116,7 +937,9 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
     if (!_formKey.currentState!.validate()) return;
     final now = DateTime.now();
     final existing = widget.existing;
-    final quantity = double.parse(_quantityController.text.trim().replaceAll(',', '.'));
+    final quantity = double.parse(
+      _quantityController.text.trim().replaceAll(',', '.'),
+    );
     final item = PantryItem(
       id: existing?.id ?? widget.idGenerator.v4(),
       name: _nameController.text.trim(),
@@ -1193,7 +1016,9 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
                     flex: 3,
                     child: TextFormField(
                       controller: _quantityController,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       decoration: const InputDecoration(
                         labelText: 'Menge *',
                         hintText: '1,5',
@@ -1216,11 +1041,16 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
                       initialValue: _unit,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Einheit'),
-                      items: _units
-                          .map((unit) => DropdownMenuItem(
-                                value: unit,
-                                child: Text(unit, overflow: TextOverflow.ellipsis),
-                              ))
+                      items: Units.choicesFor(_unit)
+                          .map(
+                            (unit) => DropdownMenuItem(
+                              value: unit,
+                              child: Text(
+                                unit,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
                           .toList(),
                       onChanged: (value) {
                         if (value != null) setState(() => _unit = value);
@@ -1238,10 +1068,12 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
                   prefixIcon: Icon(Icons.category_outlined),
                 ),
                 items: _categories
-                    .map((category) => DropdownMenuItem(
-                          value: category,
-                          child: Text(category),
-                        ))
+                    .map(
+                      (category) => DropdownMenuItem(
+                        value: category,
+                        child: Text(category),
+                      ),
+                    )
                     .toList(),
                 onChanged: (value) {
                   if (value != null) setState(() => _category = value);
@@ -1256,17 +1088,22 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
                   prefixIcon: Icon(Icons.kitchen_outlined),
                 ),
                 items: _locations
-                    .map((location) => DropdownMenuItem(
-                          value: location,
-                          child: Text(location),
-                        ))
+                    .map(
+                      (location) => DropdownMenuItem(
+                        value: location,
+                        child: Text(location),
+                      ),
+                    )
                     .toList(),
                 onChanged: (value) {
                   if (value != null) setState(() => _location = value);
                 },
               ),
               const SizedBox(height: 20),
-              Text('Mindesthaltbarkeitsdatum', style: theme.textTheme.titleMedium),
+              Text(
+                'Mindesthaltbarkeitsdatum',
+                style: theme.textTheme.titleMedium,
+              ),
               const SizedBox(height: 5),
               Text(
                 'Optional. Ein überschrittenes MHD bedeutet nicht automatisch, dass das Lebensmittel verdorben ist.',
@@ -1276,9 +1113,11 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
               OutlinedButton.icon(
                 onPressed: _chooseBestBefore,
                 icon: const Icon(Icons.calendar_month_outlined),
-                label: Text(_bestBefore == null
-                    ? 'MHD auswählen (optional)'
-                    : _displayDate(_bestBefore!)),
+                label: Text(
+                  _bestBefore == null
+                      ? 'MHD auswählen (optional)'
+                      : _displayDate(_bestBefore!),
+                ),
               ),
               if (_bestBefore != null)
                 Align(
@@ -1305,9 +1144,11 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
               FilledButton.icon(
                 onPressed: _save,
                 icon: const Icon(Icons.save_outlined),
-                label: Text(widget.existing == null
-                    ? 'Zum Vorrat hinzufügen'
-                    : 'Änderungen speichern'),
+                label: Text(
+                  widget.existing == null
+                      ? 'Zum Vorrat hinzufügen'
+                      : 'Änderungen speichern',
+                ),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
@@ -1320,7 +1161,6 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
     );
   }
 }
-
 
 // Schnellerfassung: nur Name, Menge, Einheit und Lagerort.
 // Details wie Kategorie, MHD und Notiz bleiben später im Editor änderbar.
@@ -1336,7 +1176,7 @@ class _QuickPantrySheetState extends State<_QuickPantrySheet> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _quantity = TextEditingController(text: '1');
-  String _unit = 'Stück';
+  String _unit = Units.defaultUnit;
   String _location = 'Vorratsschrank';
 
   @override
@@ -1349,30 +1189,40 @@ class _QuickPantrySheetState extends State<_QuickPantrySheet> {
   void _save() {
     if (!_formKey.currentState!.validate()) return;
     final now = DateTime.now();
-    Navigator.of(context).pop(PantryItem(
-      id: widget.idGenerator.v4(),
-      name: _name.text.trim(),
-      quantity: double.parse(_quantity.text.trim().replaceAll(',', '.')),
-      unit: _unit,
-      category: 'Sonstiges',
-      location: _location,
-      note: '',
-      bestBefore: null,
-      createdAt: now,
-      updatedAt: now,
-    ));
+    Navigator.of(context).pop(
+      PantryItem(
+        id: widget.idGenerator.v4(),
+        name: _name.text.trim(),
+        quantity: double.parse(_quantity.text.trim().replaceAll(',', '.')),
+        unit: _unit,
+        category: 'Sonstiges',
+        location: _location,
+        note: '',
+        bestBefore: null,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
       child: Form(
         key: _formKey,
         child: ListView(
           shrinkWrap: true,
           children: [
-            Text('Schnell hinzufügen', style: Theme.of(context).textTheme.headlineSmall),
+            Text(
+              'Schnell hinzufügen',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
             const SizedBox(height: 8),
             const Text('Kategorie, MHD und Notizen kannst du später ergänzen.'),
             const SizedBox(height: 16),
@@ -1382,7 +1232,8 @@ class _QuickPantrySheetState extends State<_QuickPantrySheet> {
               maxLength: 100,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(labelText: 'Lebensmittel *'),
-              validator: (value) => (value ?? '').trim().isEmpty ? 'Bitte Namen eingeben' : null,
+              validator: (value) =>
+                  (value ?? '').trim().isEmpty ? 'Bitte Namen eingeben' : null,
             ),
             const SizedBox(height: 8),
             Row(
@@ -1390,12 +1241,17 @@ class _QuickPantrySheetState extends State<_QuickPantrySheet> {
                 Expanded(
                   child: TextFormField(
                     controller: _quantity,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(labelText: 'Menge *'),
                     validator: (value) {
-                      final number = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+                      final number = double.tryParse(
+                        (value ?? '').trim().replaceAll(',', '.'),
+                      );
                       return number == null || !number.isFinite || number <= 0
-                          ? 'Menge > 0' : null;
+                          ? 'Menge > 0'
+                          : null;
                     },
                   ),
                 ),
@@ -1405,7 +1261,12 @@ class _QuickPantrySheetState extends State<_QuickPantrySheet> {
                     initialValue: _unit,
                     isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Einheit'),
-                    items: _units.map((unit) => DropdownMenuItem(value: unit, child: Text(unit))).toList(),
+                    items: Units.all
+                        .map(
+                          (unit) =>
+                              DropdownMenuItem(value: unit, child: Text(unit)),
+                        )
+                        .toList(),
                     onChanged: (value) {
                       if (value != null) {
                         setState(() => _unit = value);
@@ -1419,7 +1280,14 @@ class _QuickPantrySheetState extends State<_QuickPantrySheet> {
             DropdownButtonFormField<String>(
               initialValue: _location,
               decoration: const InputDecoration(labelText: 'Lagerort'),
-              items: _locations.map((location) => DropdownMenuItem(value: location, child: Text(location))).toList(),
+              items: _locations
+                  .map(
+                    (location) => DropdownMenuItem(
+                      value: location,
+                      child: Text(location),
+                    ),
+                  )
+                  .toList(),
               onChanged: (value) {
                 if (value != null) {
                   setState(() => _location = value);
@@ -1427,8 +1295,11 @@ class _QuickPantrySheetState extends State<_QuickPantrySheet> {
               },
             ),
             const SizedBox(height: 20),
-            FilledButton.icon(onPressed: _save,
-              icon: const Icon(Icons.add), label: const Text('Zum Vorrat hinzufügen')),
+            FilledButton.icon(
+              onPressed: _save,
+              icon: const Icon(Icons.add),
+              label: const Text('Zum Vorrat hinzufügen'),
+            ),
           ],
         ),
       ),
@@ -1453,7 +1324,9 @@ class _ConsumePantrySheetState extends State<_ConsumePantrySheet> {
     super.initState();
     final amount = _quantityStep(widget.item.unit);
     _quantity = TextEditingController(
-      text: _displayQuantity(amount > widget.item.quantity ? widget.item.quantity : amount),
+      text: Quantities.formatNumber(
+        amount > widget.item.quantity ? widget.item.quantity : amount,
+      ),
     );
   }
 
@@ -1473,38 +1346,59 @@ class _ConsumePantrySheetState extends State<_ConsumePantrySheet> {
   Widget build(BuildContext context) {
     final item = widget.item;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
       child: Form(
         key: _formKey,
         child: ListView(
           shrinkWrap: true,
           children: [
-            Text('${item.name} verbrauchen', style: Theme.of(context).textTheme.headlineSmall),
+            Text(
+              '${item.name} verbrauchen',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
             const SizedBox(height: 8),
-            Text('Vorhanden: ${_displayQuantity(item.quantity)} ${item.unit}'),
+            Text(
+              'Vorhanden: ${Quantities.formatNumber(item.quantity)} ${item.unit}',
+            ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _quantity,
               autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: 'Verbrauch in ${item.unit}'),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Verbrauch in ${item.unit}',
+              ),
               validator: (value) {
-                final number = double.tryParse((value ?? '').trim().replaceAll(',', '.'));
+                final number = double.tryParse(
+                  (value ?? '').trim().replaceAll(',', '.'),
+                );
                 if (number == null || !number.isFinite || number <= 0) {
                   return 'Bitte Menge > 0 eingeben';
                 }
                 if (number > item.quantity) {
-                  return 'Maximal ${_displayQuantity(item.quantity)} ${item.unit} vorhanden';
+                  return 'Maximal ${Quantities.formatNumber(item.quantity)} ${item.unit} vorhanden';
                 }
                 return null;
               },
             ),
             const SizedBox(height: 12),
-            Text('Wenn der Vorrat aufgebraucht wird, kannst du das Lebensmittel direkt auf die Einkaufsliste setzen.',
-              style: Theme.of(context).textTheme.bodySmall),
+            Text(
+              'Wenn der Vorrat aufgebraucht wird, kannst du das Lebensmittel direkt auf die Einkaufsliste setzen.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             const SizedBox(height: 18),
-            FilledButton.icon(onPressed: _save,
-              icon: const Icon(Icons.check), label: const Text('Verbrauch speichern')),
+            FilledButton.icon(
+              onPressed: _save,
+              icon: const Icon(Icons.check),
+              label: const Text('Verbrauch speichern'),
+            ),
           ],
         ),
       ),

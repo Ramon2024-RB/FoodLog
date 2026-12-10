@@ -1,12 +1,11 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
-
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3/sqlite3.dart' as sqlite;
+
+import '../../data/models/recipe.dart';
+import '../../data/recipe_storage.dart';
+import '../../domain/quantity.dart';
 
 class _IngredientEntry {
   _IngredientEntry(this.amount, this.unit, this.name);
@@ -20,17 +19,11 @@ class _IngredientEntry {
   static int _counter = 0;
   static int _nextEntryId() => _counter++;
 
+  // Gespeicherte Zeile für den Editor wieder in Menge, Einheit und Zutat
+  // zerlegen – mit demselben Parser wie Skalierung und Vorratsabgleich.
   factory _IngredientEntry.fromText(String text) {
-    final match = RegExp(
-      r'^([0-9]+(?:[.,][0-9]+)?(?:/[0-9]+)?)\s*(g|kg|mg|ml|l|EL|TL|Stk|Stück|Prise|Prisen|Dose|Dosen|Pck|Päckchen)?\s+(.+)$',
-      caseSensitive: false,
-    ).firstMatch(text.trim());
-    if (match == null) return _IngredientEntry('', '', text);
-    return _IngredientEntry(
-      match.group(1)!,
-      match.group(2) ?? '',
-      match.group(3)!,
-    );
+    final line = Quantities.parseLine(text);
+    return _IngredientEntry(line.amountText, line.unit ?? '', line.name);
   }
 
   String get storedText => [
@@ -48,50 +41,11 @@ class _StepEntry {
   static int _nextId() => _counter++;
 }
 
-String _scaledIngredient(String text, int original, int target) {
-  if (original == target || original <= 0) return text;
-  final match = RegExp(r'^([0-9]+(?:[.,][0-9]+)?|[0-9]+/[0-9]+)(.*)$')
-      .firstMatch(text.trim());
-  if (match == null) return text;
-  final raw = match.group(1)!.replaceAll(',', '.');
-  final parts = raw.split('/');
-  final amount = parts.length == 2
-      ? (double.tryParse(parts[1]) ?? 0) == 0
-            ? null
-            : (double.tryParse(parts[0]) ?? 0) / double.parse(parts[1])
-      : double.tryParse(raw);
-  if (amount == null || !amount.isFinite) return text;
-  final scaled = amount * target / original;
-  final formatted = scaled == scaled.roundToDouble()
-      ? scaled.toInt().toString()
-      : scaled
-            .toStringAsFixed(2)
-            .replaceFirst(RegExp(r'0+$'), '')
-            .replaceFirst(RegExp(r'\.$'), '')
-            .replaceAll('.', ',');
-  return '$formatted${match.group(2)}';
-}
-
-class RecipePhoto {
-  RecipePhoto({
-    required this.id,
-    required this.recipeId,
-    required this.path,
-    required this.stepIndex,
-    required this.position,
-  });
-  final String id;
-  final String recipeId;
-  final String path;
-  final int? stepIndex; // null = gallery; -1 = cover
-  final int position;
-}
-
-Widget _photoPreview(String path, {double height = 120}) {
+Widget _photoPreview(File file, {double height = 120}) {
   return ClipRRect(
     borderRadius: BorderRadius.circular(12),
     child: Image.file(
-      File(path),
+      file,
       height: height,
       width: double.infinity,
       fit: BoxFit.cover,
@@ -103,252 +57,6 @@ Widget _photoPreview(String path, {double height = 120}) {
       ),
     ),
   );
-}
-
-class Recipe {
-  Recipe({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.ingredients,
-    required this.steps,
-    required this.minutes,
-    required this.servings,
-    required this.folderIds,
-    required this.favorite,
-  });
-
-  final String id;
-  final String title;
-  final String description;
-  final List<String> ingredients;
-  final List<String> steps;
-  final int minutes;
-  final int servings;
-  final List<String> folderIds;
-  final bool favorite;
-}
-
-class RecipeFolder {
-  RecipeFolder({required this.id, required this.name, required this.parentId});
-
-  final String id;
-  final String name;
-  final String? parentId;
-}
-
-class RecipeStorage {
-  sqlite.Database? _database;
-
-  Future<void> initialize() async {
-    final directory = await getApplicationDocumentsDirectory();
-    final file = p.join(directory.path, 'foodlog_recipes.db');
-
-    _database = sqlite.sqlite3.open(file);
-
-    _database!.execute('''
-      CREATE TABLE IF NOT EXISTS recipe_folders (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL,
-        parent_id TEXT
-      )
-    ''');
-
-    _database!.execute('''
-      CREATE TABLE IF NOT EXISTS recipes (
-        id TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        description TEXT NOT NULL,
-        ingredients TEXT NOT NULL,
-        steps TEXT NOT NULL,
-        minutes INTEGER NOT NULL,
-        servings INTEGER NOT NULL,
-        folder_ids TEXT NOT NULL,
-        favorite INTEGER NOT NULL DEFAULT 0
-      )
-    ''');
-    _database!.execute(
-      'CREATE TABLE IF NOT EXISTS recipe_photos (id TEXT PRIMARY KEY, recipe_id TEXT NOT NULL, file_path TEXT NOT NULL, step_index INTEGER, position INTEGER NOT NULL DEFAULT 0)',
-    );
-  }
-
-  sqlite.Database get db {
-    final database = _database;
-    if (database == null) {
-      throw StateError('Die Rezeptdatenbank ist nicht geöffnet.');
-    }
-    return database;
-  }
-
-  List<RecipeFolder> getFolders() {
-    return db
-        .select('SELECT * FROM recipe_folders ORDER BY name COLLATE NOCASE')
-        .map((row) {
-          return RecipeFolder(
-            id: row['id'] as String,
-            name: row['name'] as String,
-            parentId: row['parent_id'] as String?,
-          );
-        })
-        .toList();
-  }
-
-  List<Recipe> getRecipes() {
-    return db.select('SELECT * FROM recipes ORDER BY title COLLATE NOCASE').map(
-      (row) {
-        return Recipe(
-          id: row['id'] as String,
-          title: row['title'] as String,
-          description: row['description'] as String,
-          ingredients: List<String>.from(
-            jsonDecode(row['ingredients'] as String) as List,
-          ),
-          steps: List<String>.from(jsonDecode(row['steps'] as String) as List),
-          minutes: row['minutes'] as int,
-          servings: row['servings'] as int,
-          folderIds: List<String>.from(
-            jsonDecode(row['folder_ids'] as String) as List,
-          ),
-          favorite: (row['favorite'] as int) == 1,
-        );
-      },
-    ).toList();
-  }
-
-  void saveFolder(RecipeFolder folder) {
-    db.execute(
-      '''
-      INSERT OR REPLACE INTO recipe_folders
-      (id, name, parent_id)
-      VALUES (?, ?, ?)
-      ''',
-      [folder.id, folder.name, folder.parentId],
-    );
-  }
-
-  /// Moves a folder without allowing cycles in the folder tree.
-  void moveFolder(RecipeFolder folder, String? newParentId) {
-    if (newParentId == folder.id) {
-      throw StateError('Ein Ordner kann nicht in sich selbst liegen.');
-    }
-    final all = getFolders();
-    var current = newParentId;
-    final visited = <String>{};
-    while (current != null) {
-      if (current == folder.id || !visited.add(current)) {
-        throw StateError(
-          'Ein Ordner kann nicht in einen Unterordner verschoben werden.',
-        );
-      }
-      final match = all.where((f) => f.id == current).firstOrNull;
-      if (match == null) throw StateError('Zielordner nicht gefunden.');
-      current = match.parentId;
-    }
-    saveFolder(
-      RecipeFolder(id: folder.id, name: folder.name, parentId: newParentId),
-    );
-  }
-
-  /// Removes only the folder. Direct subfolders are moved one level up;
-  /// recipes, photos and all other folder assignments remain intact.
-  void deleteFolder(RecipeFolder folder) {
-    db.execute('BEGIN TRANSACTION');
-    try {
-      db.execute(
-        'UPDATE recipe_folders SET parent_id = ? WHERE parent_id = ?',
-        [folder.parentId, folder.id],
-      );
-      for (final recipe in getRecipes()) {
-        if (!recipe.folderIds.contains(folder.id)) continue;
-        saveRecipe(
-          Recipe(
-            id: recipe.id,
-            title: recipe.title,
-            description: recipe.description,
-            ingredients: recipe.ingredients,
-            steps: recipe.steps,
-            minutes: recipe.minutes,
-            servings: recipe.servings,
-            folderIds: recipe.folderIds.where((id) => id != folder.id).toList(),
-            favorite: recipe.favorite,
-          ),
-        );
-      }
-      db.execute('DELETE FROM recipe_folders WHERE id = ?', [folder.id]);
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
-  }
-
-  void saveRecipe(Recipe recipe) {
-    db.execute(
-      '''
-      INSERT OR REPLACE INTO recipes
-      (id, title, description, ingredients, steps,
-       minutes, servings, folder_ids, favorite)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ''',
-      [
-        recipe.id,
-        recipe.title,
-        recipe.description,
-        jsonEncode(recipe.ingredients),
-        jsonEncode(recipe.steps),
-        recipe.minutes,
-        recipe.servings,
-        jsonEncode(recipe.folderIds),
-        recipe.favorite ? 1 : 0,
-      ],
-    );
-  }
-
-  List<RecipePhoto> getPhotos(String recipeId) {
-    return db
-        .select(
-          'SELECT * FROM recipe_photos WHERE recipe_id = ? ORDER BY position',
-          [recipeId],
-        )
-        .map(
-          (row) => RecipePhoto(
-            id: row['id'] as String,
-            recipeId: row['recipe_id'] as String,
-            path: row['file_path'] as String,
-            stepIndex: row['step_index'] as int?,
-            position: row['position'] as int,
-          ),
-        )
-        .toList();
-  }
-
-  void savePhotos(String recipeId, List<RecipePhoto> photos) {
-    db.execute('BEGIN TRANSACTION');
-    try {
-      db.execute('DELETE FROM recipe_photos WHERE recipe_id = ?', [recipeId]);
-      for (var i = 0; i < photos.length; i++) {
-        final photo = photos[i];
-        db.execute(
-          'INSERT INTO recipe_photos (id, recipe_id, file_path, step_index, position) VALUES (?, ?, ?, ?, ?)',
-          [photo.id, recipeId, photo.path, photo.stepIndex, i],
-        );
-      }
-      db.execute('COMMIT');
-    } catch (_) {
-      db.execute('ROLLBACK');
-      rethrow;
-    }
-  }
-
-  void deleteRecipe(String id) {
-    db.execute('DELETE FROM recipe_photos WHERE recipe_id = ?', [id]);
-    db.execute('DELETE FROM recipes WHERE id = ?', [id]);
-  }
-
-  void dispose() {
-    _database?.close();
-    _database = null;
-  }
 }
 
 class RecipesPage extends StatefulWidget {
@@ -385,7 +93,6 @@ class _RecipesPageState extends State<RecipesPage> {
   @override
   void dispose() {
     _searchController.dispose();
-    storage.dispose();
     super.dispose();
   }
 
@@ -653,40 +360,21 @@ class _RecipesPageState extends State<RecipesPage> {
       ),
     );
     if (!mounted || accepted != true) return;
-    storage.saveRecipe(
-      Recipe(
-        id: recipe.id,
-        title: recipe.title,
-        description: recipe.description,
-        ingredients: recipe.ingredients,
-        steps: recipe.steps,
-        minutes: recipe.minutes,
-        servings: recipe.servings,
-        folderIds: chosen.toList(),
-        favorite: recipe.favorite,
-      ),
-    );
+    storage.saveRecipe(recipe.copyWith(folderIds: chosen.toList()));
     _refresh();
   }
 
-  Future<String?> _pickAndStorePhoto() async {
+  /// Fotos werden ohne Metadaten (z. B. Aufnahmeort) übernommen und im
+  /// App-Ordner gespeichert. Liefert den relativen Pfad.
+  Future<String?> _pickAndStorePhoto(String photoId) async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
       imageQuality: 82,
       maxWidth: 1800,
+      requestFullMetadata: false,
     );
     if (picked == null) return null;
-    final directory = await getApplicationDocumentsDirectory();
-    final photosDir = Directory(p.join(directory.path, 'recipe_photos'));
-    await photosDir.create(recursive: true);
-    final extension = p.extension(picked.path).toLowerCase();
-    final safeExtension =
-        ['.jpg', '.jpeg', '.png', '.heic', '.webp'].contains(extension)
-        ? extension
-        : '.jpg';
-    final destination = p.join(photosDir.path, '${_newId()}$safeExtension');
-    await File(picked.path).copy(destination);
-    return destination;
+    return storage.importPhoto(picked.path, photoId);
   }
 
   Future<void> _editRecipe([Recipe? existing]) async {
@@ -709,17 +397,24 @@ class _RecipesPageState extends State<RecipesPage> {
     final photos = existing == null
         ? <RecipePhoto>[]
         : storage.getPhotos(existing.id);
+    // In dieser Sitzung neu kopierte Fotodateien. Was davon beim Speichern
+    // nicht mehr gebraucht wird oder beim Abbrechen übrig bleibt, wird
+    // wieder gelöscht.
+    final addedPaths = <String>{};
     Future<void> addPhoto(int? stepIndex, StateSetter updateSheet) async {
       try {
-        final path = await _pickAndStorePhoto();
-        if (path == null || !mounted) return;
+        final photoId = _newId();
+        final path = await _pickAndStorePhoto(photoId);
+        if (path == null) return;
+        addedPaths.add(path);
+        if (!mounted) return;
         updateSheet(() {
-          if (stepIndex == -1) {
-            photos.removeWhere((photo) => photo.stepIndex == -1);
+          if (stepIndex == RecipePhoto.coverStepIndex) {
+            photos.removeWhere((photo) => photo.isCover);
           }
           photos.add(
             RecipePhoto(
-              id: _newId(),
+              id: photoId,
               recipeId: recipeId,
               path: path,
               stepIndex: stepIndex,
@@ -839,11 +534,14 @@ class _RecipesPageState extends State<RecipesPage> {
                   ),
                   const SizedBox(height: 12),
                   ...photos
-                      .where((photo) => photo.stepIndex == -1)
+                      .where((photo) => photo.isCover)
                       .map(
                         (photo) => Column(
                           children: [
-                            _photoPreview(photo.path, height: 170),
+                            _photoPreview(
+                              storage.photoFile(photo),
+                              height: 170,
+                            ),
                             TextButton.icon(
                               onPressed: () =>
                                   updateSheet(() => photos.remove(photo)),
@@ -854,7 +552,8 @@ class _RecipesPageState extends State<RecipesPage> {
                         ),
                       ),
                   OutlinedButton.icon(
-                    onPressed: () => addPhoto(-1, updateSheet),
+                    onPressed: () =>
+                        addPhoto(RecipePhoto.coverStepIndex, updateSheet),
                     icon: const Icon(Icons.add_photo_alternate_outlined),
                     label: const Text('Titelbild auswählen'),
                   ),
@@ -867,7 +566,10 @@ class _RecipesPageState extends State<RecipesPage> {
                           child: Row(
                             children: [
                               Expanded(
-                                child: _photoPreview(photo.path, height: 95),
+                                child: _photoPreview(
+                                  storage.photoFile(photo),
+                                  height: 95,
+                                ),
                               ),
                               IconButton(
                                 tooltip: 'Foto entfernen',
@@ -1010,12 +712,8 @@ class _RecipesPageState extends State<RecipesPage> {
                                     final photo = photos[i];
                                     if (photo.stepIndex != null &&
                                         photo.stepIndex! > removedIndex) {
-                                      photos[i] = RecipePhoto(
-                                        id: photo.id,
-                                        recipeId: photo.recipeId,
-                                        path: photo.path,
-                                        stepIndex: photo.stepIndex! - 1,
-                                        position: photo.position,
+                                      photos[i] = photo.withStepIndex(
+                                        photo.stepIndex! - 1,
                                       );
                                     }
                                   }
@@ -1031,7 +729,7 @@ class _RecipesPageState extends State<RecipesPage> {
                                   children: [
                                     Expanded(
                                       child: _photoPreview(
-                                        photo.path,
+                                        storage.photoFile(photo),
                                         height: 110,
                                       ),
                                     ),
@@ -1088,28 +786,39 @@ class _RecipesPageState extends State<RecipesPage> {
                   ),
                   const SizedBox(height: 20),
                   FilledButton.icon(
-                    onPressed: () {
+                    onPressed: () async {
                       if (!formKey.currentState!.validate()) return;
-                      storage.saveRecipe(
-                        Recipe(
-                          id: recipeId,
-                          title: title.trim(),
-                          description: description.trim(),
-                          ingredients: ingredients
-                              .where((e) => e.name.trim().isNotEmpty)
-                              .map((e) => e.storedText)
-                              .toList(),
-                          steps: steps
-                              .map((e) => e.text.trim())
-                              .where((e) => e.isNotEmpty)
-                              .toList(),
-                          minutes: int.parse(minutes),
-                          servings: int.parse(servings),
-                          folderIds: selectedFolders.toList(),
-                          favorite: existing?.favorite ?? false,
-                        ),
+                      final recipe = Recipe(
+                        id: recipeId,
+                        title: title.trim(),
+                        description: description.trim(),
+                        ingredients: ingredients
+                            .where((e) => e.name.trim().isNotEmpty)
+                            .map((e) => e.storedText)
+                            .toList(),
+                        steps: steps
+                            .map((e) => e.text.trim())
+                            .where((e) => e.isNotEmpty)
+                            .toList(),
+                        minutes: int.parse(minutes),
+                        servings: int.parse(servings),
+                        folderIds: selectedFolders.toList(),
+                        favorite: existing?.favorite ?? false,
                       );
-                      storage.savePhotos(recipeId, photos);
+                      try {
+                        await storage.saveRecipeWithPhotos(recipe, photos);
+                      } catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Rezept konnte nicht gespeichert werden: $e',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      if (!sheetContext.mounted) return;
                       Navigator.pop(sheetContext, true);
                     },
                     icon: const Icon(Icons.save_outlined),
@@ -1123,24 +832,18 @@ class _RecipesPageState extends State<RecipesPage> {
         ),
       ),
     );
+    // Gespeichert: nur nicht übernommene neue Fotos löschen.
+    // Abgebrochen: alle in dieser Sitzung neu kopierten Fotos löschen.
+    final kept = result == true
+        ? photos.map((photo) => photo.path).toSet()
+        : const <String>{};
+    await storage.deletePhotoFiles(addedPaths.difference(kept));
     if (!mounted) return;
     if (result == true) _refresh();
   }
 
   void _toggleFavorite(Recipe recipe) {
-    storage.saveRecipe(
-      Recipe(
-        id: recipe.id,
-        title: recipe.title,
-        description: recipe.description,
-        ingredients: recipe.ingredients,
-        steps: recipe.steps,
-        minutes: recipe.minutes,
-        servings: recipe.servings,
-        folderIds: recipe.folderIds,
-        favorite: !recipe.favorite,
-      ),
-    );
+    storage.saveRecipe(recipe.copyWith(favorite: !recipe.favorite));
     _refresh();
   }
 
@@ -1163,10 +866,16 @@ class _RecipesPageState extends State<RecipesPage> {
       ),
     );
 
-    if (confirmed == true) {
-      storage.deleteRecipe(recipe.id);
-      _refresh();
+    if (confirmed != true || !mounted) return;
+    try {
+      await storage.deleteRecipe(recipe.id);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Rezept konnte nicht gelöscht werden: $e')),
+      );
     }
+    if (mounted) _refresh();
   }
 
   void _showRecipe(Recipe recipe) {
@@ -1210,8 +919,11 @@ class _RecipesPageState extends State<RecipesPage> {
               ),
               const SizedBox(height: 12),
               ...photos
-                  .where((photo) => photo.stepIndex == -1)
-                  .map((photo) => _photoPreview(photo.path, height: 230)),
+                  .where((photo) => photo.isCover)
+                  .map(
+                    (photo) =>
+                        _photoPreview(storage.photoFile(photo), height: 230),
+                  ),
               if (recipe.description.isNotEmpty) Text(recipe.description),
               const SizedBox(height: 12),
               Chip(
@@ -1257,7 +969,7 @@ class _RecipesPageState extends State<RecipesPage> {
                 (ingredient) => ListTile(
                   leading: const Icon(Icons.check_circle_outline),
                   title: Text(
-                    _scaledIngredient(
+                    Quantities.scaleIngredient(
                       ingredient,
                       recipe.servings,
                       displayedServings,
@@ -1278,7 +990,10 @@ class _RecipesPageState extends State<RecipesPage> {
                     .map(
                       (photo) => Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: _photoPreview(photo.path, height: 200),
+                        child: _photoPreview(
+                          storage.photoFile(photo),
+                          height: 200,
+                        ),
                       ),
                     ),
               ],
@@ -1310,7 +1025,10 @@ class _RecipesPageState extends State<RecipesPage> {
                               left: 40,
                               bottom: 10,
                             ),
-                            child: _photoPreview(photo.path, height: 170),
+                            child: _photoPreview(
+                              storage.photoFile(photo),
+                              height: 170,
+                            ),
                           ),
                         ),
                   ],
@@ -1328,7 +1046,7 @@ class _RecipesPageState extends State<RecipesPage> {
     final colors = theme.colorScheme;
     final cover = storage
         .getPhotos(recipe.id)
-        .where((photo) => photo.stepIndex == -1)
+        .where((photo) => photo.isCover)
         .firstOrNull;
 
     return Card(
@@ -1351,7 +1069,7 @@ class _RecipesPageState extends State<RecipesPage> {
                 children: [
                   if (cover != null)
                     Image.file(
-                      File(cover.path),
+                      storage.photoFile(cover),
                       fit: BoxFit.cover,
                       errorBuilder: (_, error, stackTrace) => Container(
                         alignment: Alignment.center,
