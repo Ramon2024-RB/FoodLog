@@ -45,14 +45,18 @@ abstract final class PrivacyPolicy {
           'übertragen. Ist eine Erkennung auf dem Gerät nicht möglich, '
           'bietet FoodLog die Spracheingabe nicht an. Aufnahmen werden '
           'nicht gespeichert.',
+      'Die Erlaubnis für Mikrofon und Spracherkennung fragt FoodLog erst, '
+          'wenn du zum ersten Mal auf das Mikrofon tippst. Du kannst sie '
+          'jederzeit in den Einstellungen deines Geräts widerrufen.',
     ]),
-    PrivacySection('Siri-Kurzbefehl', [
+    PrivacySection('Siri-Kurzbefehle', [
       'Über den Kurzbefehl „Zur FoodLog-Einkaufsliste hinzufügen“ '
-          'kannst du Artikel per Siri eintragen. Die Spracheingabe '
-          'verarbeitet dabei Siri als Teil des Betriebssystems nach den '
-          'Datenschutzbestimmungen von Apple. FoodLog erhält nur den '
-          'erkannten Text und speichert ihn als Artikel auf deiner '
-          'Einkaufsliste.',
+          'kannst du Artikel per Siri eintragen, ohne die App zu öffnen; '
+          '„FoodLog-Einkaufsliste öffnen“ zeigt die Liste in der App. Die '
+          'Spracheingabe verarbeitet dabei Siri als Teil des Betriebssystems '
+          'nach den Datenschutzbestimmungen von Apple. FoodLog erhält nur '
+          'den erkannten Text und speichert ihn als Artikel auf deiner '
+          'Einkaufsliste auf deinem Gerät.',
     ]),
     PrivacySection('Mitteilungen', [
       'Für Kochtimer kann FoodLog lokale Mitteilungen anzeigen. Sie '

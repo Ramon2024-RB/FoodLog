@@ -13,8 +13,8 @@ import '../../widgets/surface_group.dart';
 import 'backup_page.dart';
 import 'privacy_policy_page.dart';
 
-/// Einstellungen: Darstellung, Kochtimer, Datenschutz, Hinweis und
-/// „Über FoodLog“.
+/// Einstellungen: Darstellung, Kochtimer, Siri & Kurzbefehle, Datenschutz,
+/// Hinweis und „Über FoodLog“.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
 
@@ -124,6 +124,35 @@ class _SettingsPageState extends State<SettingsPage> {
                       : null,
                 ),
               ],
+            ),
+            const GroupSectionTitle(title: 'Siri & Kurzbefehle'),
+            const SurfaceGroup(
+              children: [
+                GroupRow(
+                  icon: Icons.add_shopping_cart_rounded,
+                  title: '„Zur FoodLog Einkaufsliste hinzufügen“',
+                  subtitle: 'Siri fragt, was auf die Liste soll',
+                  showChevron: false,
+                ),
+                GroupRow(
+                  icon: Icons.playlist_add_rounded,
+                  title: '„FoodLog Einkaufsliste ergänzen“',
+                  subtitle: 'Mehrere Artikel auf einmal möglich',
+                  showChevron: false,
+                ),
+                GroupRow(
+                  icon: Icons.shopping_cart_rounded,
+                  title: '„FoodLog Einkaufsliste öffnen“',
+                  subtitle: 'Öffnet den Einkauf',
+                  showChevron: false,
+                ),
+              ],
+            ),
+            const GroupFooter(
+              'Sag „Hey Siri“ und einen dieser Sätze. Nenne ruhig mehrere '
+              'Artikel, z. B. „Milch, 2 Eier und Tomaten“ – Siri trägt sie '
+              'ein, ohne FoodLog zu öffnen. Alle Kurzbefehle findest du auch '
+              'in der Kurzbefehle-App.',
             ),
             const GroupSectionTitle(title: 'Datenschutz'),
             SurfaceGroup(

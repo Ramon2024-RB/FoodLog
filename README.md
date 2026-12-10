@@ -24,6 +24,12 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
   Einkaufsliste.
 - **Einkaufsliste** nach Abteilungen, Eingabe wie „2 l Milch“, abgehakte
   Artikel lassen sich in den Vorrat übernehmen.
+- **Spracheingabe** in der Einkaufsliste: „Milch, 2 Eier und Tomaten“ wird in
+  einzelne Artikel zerlegt und vor dem Übernehmen zur Auswahl gezeigt. Die
+  Sprache wird ausschließlich auf dem Gerät erkannt.
+- **Siri-Kurzbefehle**: „Zur FoodLog Einkaufsliste hinzufügen“ trägt Artikel
+  ein, ohne die App zu öffnen; „FoodLog Einkaufsliste öffnen“ springt zum
+  Einkauf.
 - **Wischen zum Löschen** mit „Rückgängig“ in allen Listen.
 - **Backup**: alle Daten inklusive Fotos und Einstellungen als `.foodlog`-Datei
   über das Teilen-Menü oder „Speichern unter …“. Beim Wiederherstellen wird
@@ -33,18 +39,65 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
 
 ## Technik
 
-- Flutter (Dart 3), Zielplattform iPhone ab iOS 15, Sprache Deutsch
+- Flutter (Dart 3), Zielplattform iPhone ab iOS 17, Sprache Deutsch
 - Gestaltung nach `Design/Designvorgaben.md` (Farben als `FoodLogColors`,
   gemeinsame Bausteine in `lib/widgets/`)
 - Oberfläche mit `package:material_ui`; deutsche Lokalisierung über
   `GlobalMaterialLocalizations`
-- Lokale SQLite-Datenbank (`package:sqlite3`) in `Documents/foodlog.db`
+- Lokale SQLite-Datenbank (`package:sqlite3`) in `Documents/foodlog.db`;
+  unter iOS über die SQLite des Systems (`hooks` in `pubspec.yaml`), weil der
+  Siri-Kurzbefehl über dieselbe Bibliothek schreibt
 - Fotos im App-Ordner `Documents/recipe_photos/`, in der Datenbank nur als
   relativer Pfad gespeichert
 - Einstellungen in `Documents/foodlog_settings.json`, Sicherheitskopien vor dem
   Wiederherstellen in `Documents/safety_copies/`
 - Lokale Mitteilungen für Kochtimer (`flutter_local_notifications`); die
   Erlaubnis wird erst beim ersten Timer erfragt
+
+## Siri und Spracheingabe (iOS)
+
+Der native Teil liegt in `ios/Runner/`:
+
+- `ShoppingListIntents.swift`: App Intents „Zur Einkaufsliste hinzufügen“
+  (läuft ohne die App zu öffnen) und „Einkaufsliste öffnen“ sowie die
+  deutschen Siri-Sätze (`AppShortcutsProvider`). App Shortcuts brauchen
+  weder ein Siri-Entitlement noch `NSSiriUsageDescription`.
+- `ShoppingText.swift`: Nachbau der Dart-Logik zum Aufteilen, Mengen,
+  Einheiten, Vergleichsschlüsseln und Abteilungen. Die Beispiele in
+  `test/domain/shopping_input_test.dart` und
+  `ios/RunnerTests/RunnerTests.swift` sind identisch – Änderungen immer auf
+  beiden Seiten.
+- `ShoppingListWriter.swift`: schreibt in `foodlog.db` (nur bei
+  Schemaversion 3, sonst „Öffne FoodLog einmal, dann klappt es.“) und
+  führt gleiche offene Artikel wie die App zusammen.
+- `ShortcutBridge.swift`: Kanal `foodlog/shortcuts` – Tab Einkauf öffnen und
+  die App nach Änderungen durch Siri neu laden lassen.
+- `SpeechInputChannel.swift`: Kanal `foodlog/speech` mit `SFSpeechRecognizer`
+  (de-DE, `requiresOnDeviceRecognition`). Ohne Erkennung auf dem Gerät wird
+  das Mikrofon ausgeblendet. Mikrofon und Spracherkennung werden erst beim
+  ersten Tippen erfragt.
+
+Neue Schemaversionen müssen in `ShoppingListWriter.schemaVersion` und bei
+geänderten Tabellen auch im Swift-Code nachgezogen werden.
+
+### Auf dem Mac prüfen
+
+1. `flutter build ios` bzw. in Xcode bauen; Tests mit Cmd+U (enthält die
+   Swift-Tests in `RunnerTests`).
+2. App auf dem iPhone einmal öffnen (legt die Datenbank an).
+3. Siri (Sprache Deutsch): „Zur FoodLog Einkaufsliste hinzufügen“ → Siri
+   fragt „Was soll auf die Einkaufsliste?“ → „Milch, 2 Eier und Tomaten“ →
+   Antwort „Milch, Eier und Tomaten stehen auf deiner Einkaufsliste.“
+   Danach in der App prüfen: drei Artikel in den richtigen Abteilungen;
+   „Milch“ ein zweites Mal hinzufügen ergibt keinen doppelten Eintrag.
+4. Dasselbe bei geöffneter App auf dem Tab Einkauf: die Artikel erscheinen
+   sofort.
+5. „FoodLog Einkaufsliste öffnen“ bei beendeter und bei geöffneter App.
+6. Kurzbefehle-App: beide Kurzbefehle erscheinen unter FoodLog.
+7. Mikrofon in der Einkaufsliste: Erlaubnisdialoge beim ersten Tippen,
+   „Ich höre zu …“, Ende nach 2 s Stille, Auswahl vor dem Übernehmen,
+   Ablehnen → Hinweis mit „Einstellungen öffnen“. Im Flugmodus muss die
+   Erkennung weiter funktionieren.
 
 ## Projektstruktur
 

@@ -158,6 +158,13 @@ void main() {
       Brightness.dark,
     );
 
+    await tester.scrollUntilVisible(
+      find.text('„Zur FoodLog Einkaufsliste hinzufügen“'),
+      200,
+    );
+    expect(find.text('Siri & Kurzbefehle'), findsOneWidget);
+    expect(find.text('„FoodLog Einkaufsliste öffnen“'), findsOneWidget);
+
     await tester.scrollUntilVisible(find.text('Kontakt'), 200);
     expect(find.text('support@ramorift.com'), findsOneWidget);
   });
