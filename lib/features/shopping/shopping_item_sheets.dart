@@ -11,21 +11,6 @@ import '../../widgets/editor_sheet.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/surface_group.dart';
 
-/// Zerlegt eine Eingabe wie „2 l Milch“ in Name, Menge und Einheit.
-/// Ohne Zahl wird der Artikel ohne Mengenangabe übernommen.
-({String name, double quantity, String unit}) parseShoppingInput(String text) {
-  final line = Quantities.parseLine(text);
-  final amount = line.amount;
-  if (amount == null || line.name.trim().isEmpty) {
-    return (name: text.trim(), quantity: 0, unit: Units.piece);
-  }
-  return (
-    name: line.name.trim(),
-    quantity: amount.maximum,
-    unit: line.unit ?? Units.piece,
-  );
-}
-
 /// „Artikel bearbeiten“: Name, Menge (leer = ohne Angabe) und Einheit.
 Future<bool> showShoppingItemEditor(
   BuildContext context, {

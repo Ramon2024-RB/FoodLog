@@ -11,6 +11,7 @@ import '../../data/shopping_storage.dart';
 import '../../domain/departments.dart';
 import '../../domain/ingredient_names.dart';
 import '../../domain/quantity.dart';
+import '../../domain/shopping_input.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/empty_state.dart';
@@ -86,7 +87,7 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
   void _submit() {
     final text = _input.text.trim();
     if (text.isEmpty) return;
-    final parsed = parseShoppingInput(text);
+    final parsed = ShoppingInput.parse(text);
     _run(
       () => stores.shopping.add(
         name: parsed.name,
