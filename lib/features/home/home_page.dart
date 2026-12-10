@@ -1,16 +1,17 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../app/app_tab.dart';
 import '../cooking/cook_suggestions_page.dart';
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, required this.onOpenTab});
+
+  /// Wechselt in einen anderen Bereich der Tab-Leiste.
+  final ValueChanged<AppTab> onOpenTab;
 
   void _openCookingSuggestions(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const CookSuggestionsPage(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const CookSuggestionsPage()),
     );
   }
 
@@ -22,15 +23,16 @@ class HomePage extends StatelessWidget {
       children: [
         Text(
           'FoodLog',
-          style: Theme.of(context)
-              .textTheme
-              .headlineLarge
+          style: Theme.of(context).textTheme.headlineLarge
               ?.copyWith(fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 6),
         const Text('Deine Küche. Dein Essen. Dein Plan.'),
         const SizedBox(height: 28),
-        Text('Was essen wir heute?', style: Theme.of(context).textTheme.headlineMedium),
+        Text(
+          'Was essen wir heute?',
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
         const SizedBox(height: 12),
         Card(
           color: colors.primaryContainer,
@@ -42,14 +44,18 @@ class HomePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.ramen_dining_outlined, size: 42, color: colors.onPrimaryContainer),
+                  Icon(
+                    Icons.ramen_dining_outlined,
+                    size: 42,
+                    color: colors.onPrimaryContainer,
+                  ),
                   const SizedBox(height: 14),
                   Text(
                     'Kochen mit deinem Vorrat',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: colors.onPrimaryContainer,
-                        ),
+                      fontWeight: FontWeight.bold,
+                      color: colors.onPrimaryContainer,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -75,7 +81,7 @@ class HomePage extends StatelessWidget {
             leading: const Icon(Icons.menu_book_outlined),
             title: const Text('Meine Rezepte'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.go('/recipes'),
+            onTap: () => onOpenTab(AppTab.recipes),
           ),
         ),
         Card(
@@ -83,7 +89,7 @@ class HomePage extends StatelessWidget {
             leading: const Icon(Icons.kitchen_outlined),
             title: const Text('Mein Vorrat'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.go('/pantry'),
+            onTap: () => onOpenTab(AppTab.pantry),
           ),
         ),
         Card(
@@ -91,7 +97,7 @@ class HomePage extends StatelessWidget {
             leading: const Icon(Icons.shopping_cart_outlined),
             title: const Text('Einkaufsliste'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => context.go('/shopping'),
+            onTap: () => onOpenTab(AppTab.shopping),
           ),
         ),
       ],

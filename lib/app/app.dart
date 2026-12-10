@@ -1,61 +1,93 @@
-import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'theme/app_theme.dart';
-import '../features/home/home_page.dart';
-import '../features/recipes/recipes_page.dart';
-import '../features/pantry/pantry_page.dart';
-import '../features/shopping/shopping_page.dart';
-import '../features/meal_planner/meal_planner_page.dart';
+import 'package:material_ui/material_ui.dart';
 
-final _router = GoRouter(
-  initialLocation: '/',
-  routes: [
-    ShellRoute(
-      builder: (context, state, child) => FoodLogShell(child: child),
-      routes: [
-        GoRoute(path: '/', builder: (_, _) => const HomePage()),
-        GoRoute(path: '/recipes', builder: (_, _) => const RecipesPage()),
-        GoRoute(path: '/pantry', builder: (_, _) => const PantryPage()),
-        GoRoute(path: '/shopping', builder: (_, _) => const ShoppingPage()),
-        GoRoute(path: '/plan', builder: (_, _) => const MealPlannerPage()),
-      ],
-    ),
-  ],
-);
+import '../features/home/home_page.dart';
+import '../features/meal_planner/meal_planner_page.dart';
+import '../features/pantry/pantry_page.dart';
+import '../features/recipes/recipes_page.dart';
+import '../features/shopping/shopping_page.dart';
+import 'app_tab.dart';
+import 'theme/app_theme.dart';
 
 class FoodLogApp extends StatelessWidget {
   const FoodLogApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp.router(
-        title: 'FoodLog',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        routerConfig: _router,
-      );
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'FoodLog',
+    debugShowCheckedModeBanner: false,
+    theme: AppTheme.light,
+    // Die App ist deutschsprachig; Datumsauswahl und Systemtexte folgen.
+    locale: const Locale('de'),
+    supportedLocales: const [Locale('de')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    home: const FoodLogShell(),
+  );
 }
 
-class FoodLogShell extends StatelessWidget {
-  const FoodLogShell({super.key, required this.child});
-  final Widget child;
+class FoodLogShell extends StatefulWidget {
+  const FoodLogShell({super.key});
 
-  static const _paths = ['/', '/recipes', '/pantry', '/shopping', '/plan'];
+  @override
+  State<FoodLogShell> createState() => _FoodLogShellState();
+}
+
+class _FoodLogShellState extends State<FoodLogShell> {
+  AppTab _tab = AppTab.home;
+
+  void _select(AppTab tab) => setState(() => _tab = tab);
+
+  // Jeder Bereich wird beim Wechsel neu aufgebaut und lädt seine Daten
+  // frisch, damit z. B. die Einkaufsliste Änderungen aus dem Vorrat zeigt.
+  Widget _page() {
+    switch (_tab) {
+      case AppTab.home:
+        return HomePage(onOpenTab: _select);
+      case AppTab.recipes:
+        return const RecipesPage();
+      case AppTab.pantry:
+        return const PantryPage();
+      case AppTab.shopping:
+        return const ShoppingPage();
+      case AppTab.plan:
+        return const MealPlannerPage();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
-    final index = _paths.indexOf(location);
     return Scaffold(
-      body: SafeArea(child: child),
+      body: SafeArea(
+        child: KeyedSubtree(key: ValueKey(_tab), child: _page()),
+      ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: index < 0 ? 0 : index,
-        onDestinationSelected: (i) => context.go(_paths[i]),
+        selectedIndex: _tab.index,
+        onDestinationSelected: (i) => _select(AppTab.values[i]),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Start'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Rezepte'),
-          NavigationDestination(icon: Icon(Icons.kitchen_outlined), selectedIcon: Icon(Icons.kitchen), label: 'Vorrat'),
-          NavigationDestination(icon: Icon(Icons.shopping_cart_outlined), selectedIcon: Icon(Icons.shopping_cart), label: 'Einkauf'),
-          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'Plan'),
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Start',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book),
+            label: 'Rezepte',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.kitchen_outlined),
+            selectedIcon: Icon(Icons.kitchen),
+            label: 'Vorrat',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.shopping_cart_outlined),
+            selectedIcon: Icon(Icons.shopping_cart),
+            label: 'Einkauf',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month),
+            label: 'Plan',
+          ),
         ],
       ),
     );
