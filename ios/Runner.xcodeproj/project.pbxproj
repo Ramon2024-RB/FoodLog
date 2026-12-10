@@ -17,6 +17,11 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		CE71B1D1CDFF9753C0506A12 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5CCF8CF491F7042DB405EA41 /* PrivacyInfo.xcprivacy */; };
+		B0B96E3B213875D3019BF103 /* ShoppingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CF79A3F619233F99B2895DC /* ShoppingText.swift */; };
+		5B194E7F10231079318A5AAE /* ShoppingListWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECB8B6752A6DA3AEE4816008 /* ShoppingListWriter.swift */; };
+		64EBF7D4C7C9F620F4F6D0E4 /* ShoppingListIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227CBE45FC38A1D6684337BD /* ShoppingListIntents.swift */; };
+		EEE80A8EC76F8836A2EBEA47 /* ShortcutBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F66AD05B1B187454EBEDF26 /* ShortcutBridge.swift */; };
+		0E272C3F55AD91AFFBFBF3BE /* SpeechInputChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91A19A65132855CA95F54940 /* SpeechInputChannel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,6 +66,11 @@
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5CCF8CF491F7042DB405EA41 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		9CF79A3F619233F99B2895DC /* ShoppingText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoppingText.swift; sourceTree = "<group>"; };
+		ECB8B6752A6DA3AEE4816008 /* ShoppingListWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoppingListWriter.swift; sourceTree = "<group>"; };
+		227CBE45FC38A1D6684337BD /* ShoppingListIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShoppingListIntents.swift; sourceTree = "<group>"; };
+		9F66AD05B1B187454EBEDF26 /* ShortcutBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutBridge.swift; sourceTree = "<group>"; };
+		91A19A65132855CA95F54940 /* SpeechInputChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechInputChannel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -126,6 +136,11 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
+				9CF79A3F619233F99B2895DC /* ShoppingText.swift */,
+				ECB8B6752A6DA3AEE4816008 /* ShoppingListWriter.swift */,
+				227CBE45FC38A1D6684337BD /* ShoppingListIntents.swift */,
+				9F66AD05B1B187454EBEDF26 /* ShortcutBridge.swift */,
+				91A19A65132855CA95F54940 /* SpeechInputChannel.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -288,6 +303,11 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				B0B96E3B213875D3019BF103 /* ShoppingText.swift in Sources */,
+				5B194E7F10231079318A5AAE /* ShoppingListWriter.swift in Sources */,
+				64EBF7D4C7C9F620F4F6D0E4 /* ShoppingListIntents.swift in Sources */,
+				EEE80A8EC76F8836A2EBEA47 /* ShortcutBridge.swift in Sources */,
+				0E272C3F55AD91AFFBFBF3BE /* SpeechInputChannel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -364,7 +384,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -493,7 +513,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -545,7 +565,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

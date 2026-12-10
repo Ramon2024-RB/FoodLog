@@ -1,12 +1,209 @@
-import Flutter
-import UIKit
 import XCTest
 
-class RunnerTests: XCTestCase {
+@testable import Runner
 
-  func testExample() {
-    // If you add code to the Runner application, consider adding tests here.
-    // See https://developer.apple.com/documentation/xctest for more information about using XCTest.
+/// Prüft die Textlogik des Siri-Kurzbefehls mit denselben Beispielen wie
+/// test/domain/shopping_input_test.dart, damit Siri und App gleich aufteilen.
+final class ShoppingTextTests: XCTestCase {
+  func testSplitsCommaAndUnd() {
+    XCTAssertEqual(ShoppingText.split("Milch, 2 Eier und Tomaten"), ["Milch", "2 Eier", "Tomaten"])
   }
 
+  func testSplitsOtherSeparators() {
+    XCTAssertEqual(
+      ShoppingText.split("Milch; Butter\nKäse & Brot sowie Salz"),
+      ["Milch", "Butter", "Käse", "Brot", "Salz"]
+    )
+  }
+
+  func testDecimalCommaDoesNotSplit() {
+    XCTAssertEqual(ShoppingText.split("1,5 kg Mehl, Zucker"), ["1,5 kg Mehl", "Zucker"])
+  }
+
+  func testRemovesPunctuationAndFillers() {
+    XCTAssertEqual(
+      ShoppingText.split("Bitte noch Brot, etwas Petersilie und Eier."),
+      ["Brot", "Petersilie", "Eier"]
+    )
+    XCTAssertEqual(ShoppingText.split("ein paar Äpfel!"), ["Äpfel"])
+  }
+
+  func testUndOnlyAsWord() {
+    XCTAssertEqual(
+      ShoppingText.split("Mundwasser und Hundefutter"), ["Mundwasser", "Hundefutter"])
+  }
+
+  func testEmptyInput() {
+    XCTAssertEqual(ShoppingText.split(""), [])
+    XCTAssertEqual(ShoppingText.split(" , und ; . "), [])
+  }
+
+  func testQuantitiesUnitsAndNames() {
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("Milch, 2 Eier und 1,5 kg Mehl"),
+      [
+        ShoppingEntry(name: "Milch", quantity: 0, unit: "Stück"),
+        ShoppingEntry(name: "Eier", quantity: 2, unit: "Stück"),
+        ShoppingEntry(name: "Mehl", quantity: 1.5, unit: "kg"),
+      ]
+    )
+  }
+
+  func testNumberWords() {
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("zwei Liter Milch und eine Gurke"),
+      [
+        ShoppingEntry(name: "Milch", quantity: 2, unit: "l"),
+        ShoppingEntry(name: "Gurke", quantity: 1, unit: "Stück"),
+      ]
+    )
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("eineinhalb Kilo Kartoffeln"),
+      [ShoppingEntry(name: "Kartoffeln", quantity: 1.5, unit: "kg")]
+    )
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("Fünf Packungen Nudeln"),
+      [ShoppingEntry(name: "Nudeln", quantity: 5, unit: "Packung")]
+    )
+  }
+
+  func testSingleNumberWordStaysName() {
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("Eins"), [ShoppingEntry(name: "Eins", quantity: 0, unit: "Stück")])
+  }
+
+  func testCapitalizesNames() {
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("milch und 3 äpfel"),
+      [
+        ShoppingEntry(name: "Milch", quantity: 0, unit: "Stück"),
+        ShoppingEntry(name: "Äpfel", quantity: 3, unit: "Stück"),
+      ]
+    )
+  }
+
+  func testRangeUsesUpperValue() {
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("2-3 Zwiebeln"),
+      [ShoppingEntry(name: "Zwiebeln", quantity: 3, unit: "Stück")]
+    )
+  }
+
+  func testTypedLines() {
+    XCTAssertEqual(ShoppingText.parse("2 l Milch"), ShoppingEntry(name: "Milch", quantity: 2, unit: "l"))
+    XCTAssertEqual(
+      ShoppingText.parse("250g Butter"), ShoppingEntry(name: "Butter", quantity: 250, unit: "g"))
+  }
+
+  func testNameKeysAndDepartments() {
+    XCTAssertEqual(ShoppingText.nameKey("Eier"), ShoppingText.nameKey("Ei"))
+    XCTAssertEqual(ShoppingText.nameKey("2 große rote Zwiebeln"), ShoppingText.nameKey("Zwiebel"))
+    XCTAssertEqual(ShoppingText.nameKey("Vollmilch"), ShoppingText.nameKey("Milch"))
+    XCTAssertEqual(ShoppingText.suggestDepartment("Kokosmilch"), "pantry")
+    XCTAssertEqual(ShoppingText.suggestDepartment("Milch"), "chilled")
+    XCTAssertEqual(ShoppingText.suggestDepartment("Reis"), "pantry")
+    XCTAssertEqual(ShoppingText.suggestDepartment("Vollkornbrot"), "bakery")
+    XCTAssertNil(ShoppingText.suggestDepartment("Geschenkpapier"))
+  }
+
+  func testConfirmation() {
+    XCTAssertEqual(
+      ShoppingText.confirmation(for: ["Milch"]), "Milch steht auf deiner Einkaufsliste.")
+    XCTAssertEqual(
+      ShoppingText.confirmation(for: ["Milch", "Eier"]),
+      "Milch und Eier stehen auf deiner Einkaufsliste.")
+    XCTAssertEqual(
+      ShoppingText.confirmation(for: ["Milch", "Eier", "Tomaten", "milch"]),
+      "Milch, Eier und Tomaten stehen auf deiner Einkaufsliste.")
+  }
+}
+
+/// Schreibt in eine Datenbank mit den Tabellen der Schemaversion 3.
+final class ShoppingListWriterTests: XCTestCase {
+  private var directory: URL!
+  private var url: URL!
+
+  override func setUpWithError() throws {
+    directory = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    url = directory.appending(path: ShoppingListWriter.fileName)
+  }
+
+  override func tearDownWithError() throws {
+    try FileManager.default.removeItem(at: directory)
+  }
+
+  private func createDatabase(version: Int = 3) throws -> SQLiteDatabase {
+    FileManager.default.createFile(atPath: url.path(percentEncoded: false), contents: nil)
+    let database = try SQLiteDatabase(url: url, busyTimeout: 1000)
+    try database.execute(
+      """
+      CREATE TABLE shopping_items (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, quantity REAL NOT NULL,
+        unit TEXT NOT NULL, completed INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        department TEXT NOT NULL DEFAULT 'other');
+      CREATE TABLE pantry_items (id TEXT PRIMARY KEY, name TEXT NOT NULL,
+        department TEXT NOT NULL);
+      CREATE TABLE item_departments (name_key TEXT PRIMARY KEY,
+        department TEXT NOT NULL);
+      PRAGMA user_version = \(version);
+      """
+    )
+    return database
+  }
+
+  private func items(_ database: SQLiteDatabase) throws -> [[SQLiteValue]] {
+    try database.query(
+      "SELECT name, quantity, unit, department FROM shopping_items ORDER BY name")
+  }
+
+  func testMissingDatabaseAsksToOpenApp() throws {
+    XCTAssertEqual(try ShoppingListWriter.add("Milch", to: url), .appNotReady)
+    XCTAssertFalse(FileManager.default.fileExists(atPath: url.path(percentEncoded: false)))
+  }
+
+  func testOtherSchemaVersionAsksToOpenApp() throws {
+    _ = try createDatabase(version: 2)
+    XCTAssertEqual(try ShoppingListWriter.add("Milch", to: url), .appNotReady)
+  }
+
+  func testAddsItemsWithDepartments() throws {
+    let database = try createDatabase()
+    try database.run(
+      "INSERT INTO item_departments (name_key, department) VALUES (?, ?)",
+      [.text(ShoppingText.nameKey("Tomaten")), .text("other")])
+
+    let outcome = try ShoppingListWriter.add("Milch, 2 Eier und Tomaten", to: url)
+
+    XCTAssertEqual(outcome, .added(["Milch", "Eier", "Tomaten"]))
+    XCTAssertEqual(
+      try items(database),
+      [
+        [.text("Eier"), .real(2), .text("Stück"), .text("chilled")],
+        [.text("Milch"), .real(0), .text("Stück"), .text("chilled")],
+        [.text("Tomaten"), .real(0), .text("Stück"), .text("other")],
+      ]
+    )
+  }
+
+  func testMergesOpenItemsInBaseUnit() throws {
+    let database = try createDatabase()
+    _ = try ShoppingListWriter.add("500 g Mehl und Milch", to: url)
+    _ = try ShoppingListWriter.add("1 kg Mehl, 1 l Milch", to: url)
+
+    XCTAssertEqual(
+      try items(database),
+      [
+        [.text("Mehl"), .real(1500), .text("g"), .text("spicesBaking")],
+        [.text("Milch"), .real(1000), .text("ml"), .text("chilled")],
+      ]
+    )
+  }
+
+  func testNothingRecognized() throws {
+    _ = try createDatabase()
+    XCTAssertEqual(try ShoppingListWriter.add(" und ", to: url), .nothingRecognized)
+  }
 }

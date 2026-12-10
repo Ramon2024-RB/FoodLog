@@ -4,6 +4,8 @@ import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var speechInput: SpeechInputChannel?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -15,6 +17,13 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    // Siri-Kurzbefehle und Spracheingabe der Einkaufsliste.
+    if let shortcuts = engineBridge.pluginRegistry.registrar(forPlugin: "FoodLogShortcuts") {
+      ShortcutBridge.shared.attach(to: shortcuts)
+    }
+    if let speech = engineBridge.pluginRegistry.registrar(forPlugin: "FoodLogSpeech") {
+      speechInput = SpeechInputChannel(registrar: speech)
+    }
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FoodLogSystem") else {
       return
     }

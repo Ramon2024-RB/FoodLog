@@ -259,14 +259,9 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
       _spoken = entries;
       _unselected.clear();
     });
+    if (failed) debugPrint('FoodLog: Spracherkennung abgebrochen');
     if (entries.isEmpty) {
-      showMessage(
-        context,
-        failed
-            ? 'Die Spracheingabe wurde unterbrochen. Bitte versuche es noch '
-                  'einmal.'
-            : 'Nichts verstanden. Bitte versuche es noch einmal.',
-      );
+      showMessage(context, 'Nichts verstanden. Bitte versuche es noch einmal.');
     }
   }
 
