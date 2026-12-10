@@ -52,6 +52,16 @@ class PhotoFiles {
     return relative;
   }
 
+  /// Relative Pfade aller Fotodateien im App-Ordner.
+  List<String> storedPaths() {
+    final directory = Directory(p.join(documentsPath, directoryName));
+    if (!directory.existsSync()) return [];
+    return [
+      for (final file in directory.listSync().whereType<File>())
+        p.posix.join(directoryName, p.basename(file.path)),
+    ];
+  }
+
   /// Löscht Fotodateien. Bereits fehlende Dateien sind kein Fehler, weil
   /// das Ziel – die Datei ist weg – dann schon erreicht ist.
   Future<void> delete(Iterable<String> relativePaths) async {

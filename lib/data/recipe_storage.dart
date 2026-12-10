@@ -6,6 +6,21 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'app_database.dart';
 import 'models/recipe.dart';
 
+/// Ein gelöschtes Rezept mit allem, was für „Rückgängig“ nötig ist.
+class RecipeDeletion {
+  const RecipeDeletion({
+    required this.recipe,
+    required this.photos,
+    required this.planEntryIds,
+  });
+
+  final Recipe recipe;
+  final List<RecipePhoto> photos;
+
+  /// Einträge im Essensplan, die auf das Rezept verwiesen haben.
+  final List<String> planEntryIds;
+}
+
 /// Rezepte, Rezeptordner und Rezeptfotos.
 class RecipeStorage {
   RecipeStorage({DatabaseOpener? opener})
@@ -189,6 +204,23 @@ class RecipeStorage {
         .toList();
   }
 
+  /// Titelbilder aller Rezepte (Rezept-ID → Foto) für Listen.
+  Map<String, RecipePhoto> coverPhotos() {
+    return {
+      for (final row in _app.db.select(
+        'SELECT * FROM recipe_photos WHERE step_index = ?',
+        [RecipePhoto.coverStepIndex],
+      ))
+        row['recipe_id'] as String: RecipePhoto(
+          id: row['id'] as String,
+          recipeId: row['recipe_id'] as String,
+          path: row['file_path'] as String,
+          stepIndex: row['step_index'] as int?,
+          position: row['position'] as int,
+        ),
+    };
+  }
+
   /// Speichert Rezept und Fotos gemeinsam. Dateien von Fotos, die dabei
   /// wegfallen, werden nach erfolgreichem Speichern gelöscht.
   Future<void> saveRecipeWithPhotos(
@@ -223,16 +255,69 @@ class RecipeStorage {
   /// werden danach entfernt. Einträge im Essensplan bleiben mit ihrem
   /// gespeicherten Titel lesbar.
   Future<void> deleteRecipe(String id) async {
-    final paths = _app.transaction(() {
-      final photoPaths = getPhotos(id).map((photo) => photo.path).toList();
+    final deletion = deleteRecipeKeepingFiles(id);
+    if (deletion != null) await discardPhotoFiles(deletion);
+  }
+
+  /// Entfernt ein Rezept aus der Datenbank, behält aber die Fotodateien,
+  /// damit sich das Löschen rückgängig machen lässt. Danach entweder
+  /// [restoreRecipe] oder [discardPhotoFiles] aufrufen.
+  RecipeDeletion? deleteRecipeKeepingFiles(String id) {
+    return _app.transaction(() {
+      final recipe = getRecipe(id);
+      if (recipe == null) return null;
+      final photos = getPhotos(id);
+      final planEntryIds = [
+        for (final row in _app.db.select(
+          'SELECT id FROM meal_plan WHERE recipe_id = ?',
+          [id],
+        ))
+          row['id'] as String,
+      ];
       _app.db.execute('DELETE FROM recipe_photos WHERE recipe_id = ?', [id]);
       _app.db.execute('DELETE FROM recipes WHERE id = ?', [id]);
       _app.db.execute(
         'UPDATE meal_plan SET recipe_id = NULL WHERE recipe_id = ?',
         [id],
       );
-      return photoPaths;
+      return RecipeDeletion(
+        recipe: recipe,
+        photos: photos,
+        planEntryIds: planEntryIds,
+      );
     });
-    await deletePhotoFiles(paths);
+  }
+
+  /// Stellt ein gelöschtes Rezept wieder her, einschließlich der Verweise
+  /// im Essensplan.
+  void restoreRecipe(RecipeDeletion deletion) {
+    _app.transaction(() {
+      saveRecipe(deletion.recipe);
+      _replacePhotos(deletion.recipe.id, deletion.photos);
+      for (final entryId in deletion.planEntryIds) {
+        _app.db.execute('UPDATE meal_plan SET recipe_id = ? WHERE id = ?', [
+          deletion.recipe.id,
+          entryId,
+        ]);
+      }
+    });
+  }
+
+  /// Löscht die Fotodateien eines endgültig gelöschten Rezepts.
+  Future<void> discardPhotoFiles(RecipeDeletion deletion) =>
+      deletePhotoFiles(deletion.photos.map((photo) => photo.path));
+
+  /// Entfernt Fotodateien, auf die kein Rezept mehr verweist (z. B. nach
+  /// einem Abbruch beim Bearbeiten oder Beenden der App während
+  /// „Rückgängig“ noch möglich war).
+  Future<void> removeUnusedPhotoFiles() async {
+    final used = {
+      for (final row in _app.db.select('SELECT file_path FROM recipe_photos'))
+        row['file_path'] as String,
+    };
+    final unused = _app.photos.storedPaths().where(
+      (path) => !used.contains(path),
+    );
+    await deletePhotoFiles(unused.toList());
   }
 }

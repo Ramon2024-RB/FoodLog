@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -15,7 +17,11 @@ typedef DatabaseOpener = Future<AppDatabase> Function();
 /// Rezepte, Vorrat und Einkaufsliste liegen in einer Datei und teilen sich
 /// eine Verbindung. Die Datenbank bleibt für die Laufzeit der App geöffnet.
 class AppDatabase {
-  AppDatabase._(this.db, this.photos);
+  AppDatabase._(this.db, this.photos) {
+    // Jede Änderung an einer Tabelle wird gebündelt gemeldet, damit alle
+    // Bereiche der App ihre Anzeige aktualisieren können.
+    _updates = db.updates.listen((_) => _scheduleChangeNotification());
+  }
 
   static const String fileName = 'foodlog.db';
 
@@ -30,8 +36,38 @@ class AppDatabase {
 
   final sqlite.Database db;
   final PhotoFiles photos;
+  late final StreamSubscription<sqlite.SqliteUpdate> _updates;
+
+  /// Zählt Änderungen an den Daten. Seiten hören darauf und laden neu.
+  static final ValueNotifier<int> changes = ValueNotifier(0);
+  static bool _changeScheduled = false;
+
+  static void _scheduleChangeNotification() {
+    if (_changeScheduled) return;
+    _changeScheduled = true;
+    scheduleMicrotask(() {
+      _changeScheduled = false;
+      changes.value++;
+    });
+  }
+
+  /// Meldet allen Seiten, dass sich die Daten geändert haben, z. B. nach
+  /// dem Wiederherstellen eines Backups.
+  static void notifyChanged() => _scheduleChangeNotification();
 
   static Future<AppDatabase>? _shared;
+  static String? _directoryPath;
+
+  /// Verzeichnis der Datenbank und Fotos (Dokumente-Ordner der App).
+  static Future<String> directoryPath() async =>
+      _directoryPath ??= (await getApplicationDocumentsDirectory()).path;
+
+  /// Legt das Verzeichnis fest, statt den Dokumente-Ordner zu verwenden
+  /// (für Widget-Tests). Eine bereits geöffnete Datenbank wird verworfen.
+  static void useDirectory(String path) {
+    _directoryPath = path;
+    _shared = null;
+  }
 
   /// Öffnet die App-Datenbank genau einmal, auch bei gleichzeitigen Aufrufen.
   /// Schlägt das Öffnen fehl, wird beim nächsten Aufruf erneut versucht.
@@ -46,8 +82,14 @@ class AppDatabase {
   }
 
   static Future<AppDatabase> _openShared() async {
-    final directory = await getApplicationDocumentsDirectory();
-    return openInDirectory(directory.path);
+    return openInDirectory(await directoryPath());
+  }
+
+  /// Ersetzt die gemeinsame Datenbank, z. B. nach dem Wiederherstellen
+  /// eines Backups. Die bisherige Verbindung muss bereits geschlossen sein.
+  static void adoptShared(AppDatabase database) {
+    _shared = Future.value(database);
+    notifyChanged();
   }
 
   /// Öffnet oder erstellt `foodlog.db` in [directoryPath], führt fällige
@@ -86,5 +128,13 @@ class AppDatabase {
     }
   }
 
-  void close() => db.close();
+  /// Schreibt eine in sich stimmige Kopie der Datenbank nach [path].
+  void copyTo(String path) {
+    db.execute('VACUUM INTO ?', [path]);
+  }
+
+  void close() {
+    _updates.cancel();
+    db.close();
+  }
 }

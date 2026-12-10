@@ -22,6 +22,16 @@ class PurchaseDate {
   final DateTime? date;
 }
 
+/// Eine Änderung an der Einkaufsliste, die sich rückgängig machen lässt:
+/// [before] ist der vorherige Stand des Artikels oder `null`, wenn er neu
+/// angelegt wurde.
+class ShoppingChange {
+  const ShoppingChange(this.id, this.before);
+
+  final String id;
+  final ShoppingItem? before;
+}
+
 /// Einkaufsliste.
 class ShoppingStorage {
   ShoppingStorage({DatabaseOpener? opener})
@@ -63,6 +73,42 @@ class ShoppingStorage {
       ''')
       .map(_fromRow)
       .toList();
+
+  /// Schreibt einen Artikel unverändert (z. B. beim Rückgängigmachen).
+  static void write(sqlite.Database database, ShoppingItem item) {
+    database.execute(
+      '''
+      INSERT OR REPLACE INTO shopping_items
+        (id, name, quantity, unit, department, completed,
+         created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ''',
+      [
+        item.id,
+        item.name,
+        item.quantity,
+        item.unit,
+        item.department.name,
+        item.completed ? 1 : 0,
+        item.createdAt.toIso8601String(),
+        item.updatedAt.toIso8601String(),
+      ],
+    );
+  }
+
+  /// Nimmt Änderungen in umgekehrter Reihenfolge zurück.
+  static void revert(sqlite.Database database, List<ShoppingChange> changes) {
+    for (final change in changes.reversed) {
+      final before = change.before;
+      if (before == null) {
+        database.execute('DELETE FROM shopping_items WHERE id = ?', [
+          change.id,
+        ]);
+      } else {
+        write(database, before);
+      }
+    }
+  }
 
   /// Merkt sich die Abteilung eines Artikels für spätere Einträge.
   static void rememberDepartment(
@@ -135,8 +181,9 @@ class ShoppingStorage {
 
   /// Fügt einen Artikel hinzu. Steht derselbe Artikel schon offen auf der
   /// Liste, werden die Mengen in der Grundeinheit summiert.
-  /// [quantity] 0 bedeutet „ohne Mengenangabe“.
-  static void addOrMerge(
+  /// [quantity] 0 bedeutet „ohne Mengenangabe“. Liefert die Änderung oder
+  /// `null`, wenn die Liste unverändert blieb.
+  static ShoppingChange? addOrMerge(
     sqlite.Database database, {
     required String name,
     required double quantity,
@@ -152,7 +199,7 @@ class ShoppingStorage {
     final now = DateTime.now().toIso8601String();
     final match = key.isEmpty ? null : _openMatch(database, key, added.unit);
     if (match != null) {
-      if (added.quantity <= 0) return;
+      if (added.quantity <= 0) return null;
       final double total;
       final String totalUnit;
       if (!match.hasQuantity) {
@@ -174,8 +221,9 @@ class ShoppingStorage {
         'WHERE id = ?',
         [PantryStorage.roundQuantity(total), totalUnit, now, match.id],
       );
-      return;
+      return ShoppingChange(match.id, match);
     }
+    final id = const Uuid().v4();
     database.execute(
       '''
       INSERT INTO shopping_items
@@ -184,7 +232,7 @@ class ShoppingStorage {
       VALUES (?, ?, ?, ?, ?, 0, ?, ?)
       ''',
       [
-        const Uuid().v4(),
+        id,
         cleanName,
         PantryStorage.roundQuantity(added.quantity),
         added.unit,
@@ -193,20 +241,25 @@ class ShoppingStorage {
         now,
       ],
     );
+    return ShoppingChange(id, null);
   }
 
   /// Setzt aufgebrauchte Vorratsartikel mit ihrer Nachkaufmenge (der zuerst
   /// erfassten Menge bzw. Packungsgröße) auf die Liste.
-  static void addRestock(sqlite.Database database, Iterable<PantryItem> items) {
-    for (final item in items) {
-      addOrMerge(
-        database,
-        name: item.name,
-        quantity: item.effectiveRestockQuantity,
-        unit: item.unit,
-        department: item.department,
-      );
-    }
+  static List<ShoppingChange> addRestock(
+    sqlite.Database database,
+    Iterable<PantryItem> items,
+  ) {
+    return [
+      for (final item in items)
+        ?addOrMerge(
+          database,
+          name: item.name,
+          quantity: item.effectiveRestockQuantity,
+          unit: item.unit,
+          department: item.department,
+        ),
+    ];
   }
 
   List<ShoppingItem> getItems() => readAll(_app.db);
@@ -214,13 +267,14 @@ class ShoppingStorage {
   /// Abteilungsvorschlag für einen neuen Artikel.
   Department suggestDepartment(String name) => departmentFor(_app.db, name);
 
-  void add({
+  /// Fügt einen Artikel hinzu und liefert die Änderung für „Rückgängig“.
+  ShoppingChange? add({
     required String name,
     required double quantity,
     required String unit,
     Department? department,
   }) {
-    _app.transaction(
+    return _app.transaction(
       () => addOrMerge(
         _app.db,
         name: name,
@@ -351,12 +405,24 @@ class ShoppingStorage {
     _app.db.execute('DELETE FROM shopping_items WHERE id = ?', [id]);
   }
 
+  /// Stellt einen gelöschten Artikel mit allen Angaben wieder her – auch den
+  /// Erledigt-Status („Rückgängig“).
+  void restore(ShoppingItem item) => write(_app.db, item);
+
+  /// Nimmt Änderungen zurück, z. B. nach „Aufgebraucht“ im Vorrat.
+  void undo(List<ShoppingChange> changes) {
+    if (changes.isEmpty) return;
+    _app.transaction(() => revert(_app.db, changes));
+  }
+
   void deleteCompleted() {
     _app.db.execute('DELETE FROM shopping_items WHERE completed = 1');
   }
 
   void deleteAll() {
-    _app.db.execute('DELETE FROM shopping_items');
+    // Mit WHERE, damit SQLite die Löschung nicht als „Truncate“ ausführt –
+    // nur so wird sie an die Änderungsmeldung der Datenbank gemeldet.
+    _app.db.execute('DELETE FROM shopping_items WHERE 1');
   }
 
   /// Übernimmt alle abgehakten Artikel in den Vorrat und entfernt sie von

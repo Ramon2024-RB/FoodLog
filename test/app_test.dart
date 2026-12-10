@@ -1,18 +1,221 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:foodlog/app/app.dart';
+import 'package:foodlog/data/app_settings.dart';
+import 'package:foodlog/data/meal_plan_storage.dart';
+import 'package:foodlog/data/models/meal_plan_entry.dart';
+import 'package:foodlog/data/models/recipe.dart';
+import 'package:foodlog/data/pantry_storage.dart';
+import 'package:foodlog/data/recipe_storage.dart';
+import 'package:foodlog/data/shopping_storage.dart';
+import 'package:foodlog/domain/shelf_life.dart';
+import 'package:foodlog/features/cooking/cooking_mode_page.dart';
+import 'package:foodlog/widgets/floating_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/app_harness.dart';
+import 'support/fixtures.dart';
+
+const _tabs = ['Heute', 'Rezepte', 'Vorrat', 'Einkauf', 'Mehr'];
+
+Recipe _curry() => Recipe(
+  id: 'curry',
+  title: 'Gemüsecurry',
+  description: 'Schmeckt auch aufgewärmt.',
+  ingredients: const [
+    IngredientEntry.item('250 g Reis'),
+    IngredientEntry.item('400 ml Kokosmilch'),
+  ],
+  steps: const [
+    'Reis waschen und 10 Minuten kochen.',
+    'Kokosmilch zugeben und 5 Min. köcheln lassen.',
+  ],
+  minutes: 30,
+  yieldCount: 2,
+  yieldUnit: YieldUnit.portions,
+  folderIds: const [],
+  favorite: false,
+);
+
+Future<void> _seed(AppHarness harness) async {
+  await harness.database();
+  final recipes = RecipeStorage();
+  final pantry = PantryStorage();
+  final shopping = ShoppingStorage();
+  final plan = MealPlanStorage();
+  await recipes.initialize();
+  await pantry.initialize();
+  await shopping.initialize();
+  await plan.initialize();
+  final recipe = _curry();
+  recipes.saveRecipe(recipe);
+  final today = ShelfLife.dateOnly(DateTime.now());
+  pantry.save(
+    pantryItem(
+      'Reis',
+      1000,
+      'g',
+      dateKind: DateKind.bestBefore,
+      date: today.add(const Duration(days: 1)),
+    ),
+  );
+  pantry.save(pantryItem('Kokosmilch', 400, 'ml'));
+  shopping.add(name: 'Milch', quantity: 1, unit: 'l');
+  plan.assignRecipe(today, MealSlot.dinner, recipe, 2);
+}
+
 void main() {
-  testWidgets('App startet auf Deutsch mit fünf Bereichen', (tester) async {
-    await tester.pumpWidget(const FoodLogApp());
-    await tester.pump();
+  late AppHarness harness;
 
-    final context = tester.element(find.byType(FoodLogShell));
-    expect(Localizations.localeOf(context), const Locale('de'));
+  tearDown(() async => harness.dispose());
+
+  testWidgets('App startet auf Deutsch mit fünf Tabs', (tester) async {
+    harness = AppHarness.create();
+    await tester.runAsync(harness.database);
+    await harness.pump(tester);
+
+    final context = tester.element(find.byType(FloatingTabBar));
+    expect(Localizations.localeOf(context), const Locale('de', 'DE'));
     expect(MaterialLocalizations.of(context).cancelButtonLabel, 'Abbrechen');
-
-    for (final label in ['Start', 'Rezepte', 'Vorrat', 'Einkauf', 'Plan']) {
-      expect(find.text(label), findsOneWidget);
+    final bar = find.byType(FloatingTabBar);
+    for (final label in _tabs) {
+      expect(
+        find.descendant(of: bar, matching: find.text(label)),
+        findsOneWidget,
+      );
     }
+
+    for (final (label, title) in [
+      ('Rezepte', 'Noch keine Rezepte'),
+      ('Vorrat', 'Dein Vorrat ist leer'),
+      ('Einkauf', 'Alles erledigt'),
+      ('Mehr', 'Einstellungen'),
+    ]) {
+      await tester.tap(find.descendant(of: bar, matching: find.text(label)));
+      await AppHarness.settle(tester);
+      expect(find.text(title), findsOneWidget);
+    }
+  });
+
+  testWidgets('Heute ohne Daten zeigt Erste Schritte', (tester) async {
+    harness = AppHarness.create();
+    await tester.runAsync(harness.database);
+    await harness.pump(tester);
+
+    expect(find.text('Erste Schritte'), findsOneWidget);
+    expect(find.text('0 von 3'), findsOneWidget);
+    expect(find.text('Noch nichts geplant'), findsNWidgets(2));
+    await tester.scrollUntilVisible(
+      find.text('Die Einkaufsliste ist leer.'),
+      200,
+    );
+    expect(find.text('Läuft bald ab'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Ausblenden'), -200);
+
+    await tester.tap(find.text('Ausblenden'));
+    await AppHarness.settle(tester);
+    expect(find.text('Erste Schritte'), findsNothing);
+    expect(harness.settings.gettingStartedHidden, isTrue);
+  });
+
+  testWidgets('Heute mit Daten zeigt Plan, Ablauf und Einkauf', (tester) async {
+    harness = AppHarness.create();
+    await tester.runAsync(() => _seed(harness));
+    await harness.pump(tester);
+
+    expect(find.text('Alles bereit. Viel Freude beim Kochen!'), findsOneWidget);
+    expect(find.text('Gemüsecurry'), findsWidgets);
+    expect(find.text('2 Port.'), findsOneWidget);
+    expect(find.text('Kochmodus starten'), findsOneWidget);
+    expect(find.text('Noch nichts geplant'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Läuft bald ab'), 200);
+    expect(find.text('Reis'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('1 Artikel offen'), 200);
+    expect(find.text('Milch'), findsOneWidget);
+  });
+
+  testWidgets('Einstellungen schalten die Darstellung um', (tester) async {
+    harness = AppHarness.create();
+    await tester.runAsync(harness.database);
+    await harness.pump(tester);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FloatingTabBar),
+        matching: find.text('Mehr'),
+      ),
+    );
+    await AppHarness.settle(tester);
+    await tester.tap(find.text('Einstellungen'));
+    await AppHarness.settle(tester);
+
+    expect(find.text('Darstellung'), findsOneWidget);
+    expect(find.text('Werden beim ersten Timer erfragt'), findsOneWidget);
+    await tester.tap(find.text('Dunkel'));
+    await AppHarness.settle(tester);
+    expect(harness.settings.appearance, Appearance.dark);
+    expect(
+      Theme.of(tester.element(find.text('Darstellung'))).brightness,
+      Brightness.dark,
+    );
+
+    await tester.scrollUntilVisible(find.text('Kontakt'), 200);
+    expect(find.text('support@ramorift.com'), findsOneWidget);
+  });
+
+  testWidgets('Kochmodus blättert durch die Schritte und startet Timer', (
+    tester,
+  ) async {
+    harness = AppHarness.create();
+    await tester.runAsync(() => _seed(harness));
+    await harness.pump(tester);
+
+    await tester.tap(find.text('Kochmodus starten'));
+    await AppHarness.settle(tester);
+
+    expect(find.byType(CookingModePage), findsOneWidget);
+    expect(find.text('Schritt 1 von 2'), findsOneWidget);
+    expect(find.text('Timer 10:00'), findsOneWidget);
+
+    await tester.tap(find.text('Timer 10:00'));
+    await AppHarness.settle(tester);
+    expect(harness.alerts.prepareCalls, 1);
+    expect(find.textContaining('Schritt 1 · '), findsOneWidget);
+
+    await tester.tap(find.text('Weiter'));
+    await AppHarness.settle(tester);
+    expect(find.text('Schritt 2 von 2'), findsOneWidget);
+    expect(find.text('Timer 05:00'), findsOneWidget);
+    expect(find.text('Fertig gekocht'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Zutaten'));
+    await AppHarness.settle(tester);
+    expect(find.text('250 g Reis'), findsWidgets);
+    await tester.tapAt(const Offset(20, 40));
+    await AppHarness.settle(tester);
+
+    await tester.tap(find.text('Fertig'));
+    await AppHarness.settle(tester);
+    expect(find.text('Kochmodus beenden?'), findsOneWidget);
+    await tester.tap(find.text('Beenden'));
+    await AppHarness.settle(tester);
+    expect(find.byType(CookingModePage), findsNothing);
+    // Beim Verlassen werden laufende Timer und Mitteilungen beendet.
+    expect(harness.alerts.cancelled, isNotEmpty);
+  });
+
+  testWidgets('Dunkle Darstellung und große Schrift ohne Fehler', (
+    tester,
+  ) async {
+    harness = AppHarness.create(appearance: Appearance.dark);
+    await tester.runAsync(() => _seed(harness));
+    await harness.pump(tester, textScale: 2);
+
+    final bar = find.byType(FloatingTabBar);
+    for (final label in _tabs) {
+      await tester.tap(find.descendant(of: bar, matching: find.text(label)));
+      await AppHarness.settle(tester);
+      expect(tester.takeException(), isNull);
+    }
+    expect(Theme.of(tester.element(bar)).brightness, Brightness.dark);
   });
 }

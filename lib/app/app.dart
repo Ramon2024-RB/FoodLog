@@ -1,95 +1,50 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../features/home/home_page.dart';
-import '../features/meal_planner/meal_planner_page.dart';
-import '../features/pantry/pantry_page.dart';
-import '../features/recipes/recipes_page.dart';
-import '../features/shopping/shopping_page.dart';
-import 'app_tab.dart';
-import 'theme/app_theme.dart';
+import '../data/app_settings.dart';
+import 'app_scope.dart';
+import 'home_shell.dart';
+import 'theme/foodlog_theme.dart';
 
 class FoodLogApp extends StatelessWidget {
-  const FoodLogApp({super.key});
+  const FoodLogApp({super.key, required this.controller});
 
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'FoodLog',
-    debugShowCheckedModeBanner: false,
-    theme: AppTheme.light,
-    // Die App ist deutschsprachig; Datumsauswahl und Systemtexte folgen.
-    locale: const Locale('de'),
-    supportedLocales: const [Locale('de')],
-    localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    home: const FoodLogShell(),
-  );
-}
+  final AppController controller;
 
-class FoodLogShell extends StatefulWidget {
-  const FoodLogShell({super.key});
-
-  @override
-  State<FoodLogShell> createState() => _FoodLogShellState();
-}
-
-class _FoodLogShellState extends State<FoodLogShell> {
-  AppTab _tab = AppTab.home;
-
-  void _select(AppTab tab) => setState(() => _tab = tab);
-
-  // Jeder Bereich wird beim Wechsel neu aufgebaut und lädt seine Daten
-  // frisch, damit z. B. die Einkaufsliste Änderungen aus dem Vorrat zeigt.
-  Widget _page() {
-    switch (_tab) {
-      case AppTab.home:
-        return HomePage(onOpenTab: _select);
-      case AppTab.recipes:
-        return const RecipesPage();
-      case AppTab.pantry:
-        return const PantryPage();
-      case AppTab.shopping:
-        return const ShoppingPage();
-      case AppTab.plan:
-        return const MealPlannerPage();
-    }
-  }
+  ThemeMode _themeMode(Appearance appearance) => switch (appearance) {
+    Appearance.system => ThemeMode.system,
+    Appearance.light => ThemeMode.light,
+    Appearance.dark => ThemeMode.dark,
+  };
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: KeyedSubtree(key: ValueKey(_tab), child: _page()),
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab.index,
-        onDestinationSelected: (i) => _select(AppTab.values[i]),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Start',
+    return AppScope(
+      controller: controller,
+      child: ListenableBuilder(
+        listenable: controller.settings,
+        builder: (context, _) => MaterialApp(
+          title: 'FoodLog',
+          debugShowCheckedModeBanner: false,
+          // Die App ist deutschsprachig; Datumsauswahl und Systemtexte
+          // folgen.
+          locale: const Locale('de', 'DE'),
+          supportedLocales: const [Locale('de', 'DE')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          theme: FoodLogTheme.light(),
+          darkTheme: FoodLogTheme.dark(),
+          themeMode: _themeMode(controller.settings.appearance),
+          home: ValueListenableBuilder<int>(
+            valueListenable: controller.generation,
+            builder: (context, generation, _) =>
+                HomeShell(key: ValueKey(generation)),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
-            label: 'Rezepte',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.kitchen_outlined),
-            selectedIcon: Icon(Icons.kitchen),
-            label: 'Vorrat',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.shopping_cart_outlined),
-            selectedIcon: Icon(Icons.shopping_cart),
-            label: 'Einkauf',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: 'Plan',
-          ),
-        ],
+        ),
       ),
     );
   }
 }
+
+/// Nur Hochformat, wie in den Designvorgaben festgelegt.
+Future<void> lockPortrait() =>
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);

@@ -40,6 +40,21 @@ abstract final class GermanDates {
     'Dez.',
   ];
 
+  static const List<String> months = [
+    'Januar',
+    'Februar',
+    'März',
+    'April',
+    'Mai',
+    'Juni',
+    'Juli',
+    'August',
+    'September',
+    'Oktober',
+    'November',
+    'Dezember',
+  ];
+
   /// Montag der Woche, in der [date] liegt.
   static DateTime weekStart(DateTime date) {
     final day = ShelfLife.dateOnly(date);
@@ -67,6 +82,14 @@ abstract final class GermanDates {
   /// „Montag, 8. Dez.“
   static String longDay(DateTime date) =>
       '${weekdays[date.weekday - 1]}, ${dayMonth(date)}';
+
+  /// „Mittwoch, 10. Dezember“
+  static String fullDay(DateTime date) =>
+      '${weekdays[date.weekday - 1]}, ${date.day}. ${months[date.month - 1]}';
+
+  /// „10.12.2026“
+  static String numericWithYear(DateTime date) =>
+      '${numeric(date)}${date.year}';
 
   /// „Mo., 8. Dez.“
   static String shortDay(DateTime date) =>

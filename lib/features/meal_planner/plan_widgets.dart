@@ -1,0 +1,145 @@
+import 'dart:io';
+
+import 'package:flutter/semantics.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/foodlog_colors.dart';
+import '../../data/models/meal_plan_entry.dart';
+import '../../widgets/buttons.dart';
+import '../../widgets/surface_group.dart';
+import '../common/recipe_widgets.dart';
+
+/// Ein Platz im Essensplan (Mittag oder Abend): leer mit Plus-Knopf,
+/// Rezept mit Bild 44 und Portionen, Freitext kursiv, gekocht mit Haken.
+class PlanSlotRow extends StatelessWidget {
+  const PlanSlotRow({
+    super.key,
+    required this.slot,
+    required this.entry,
+    required this.addLabel,
+    required this.onAdd,
+    this.photo,
+    this.recipeAvailable = true,
+    this.emptyText,
+    this.onTap,
+    this.onLongPress,
+    this.actions,
+    this.onCook,
+    this.onCooked,
+  });
+
+  final MealSlot slot;
+  final MealPlanEntry? entry;
+  final File? photo;
+
+  /// `false`, wenn das Rezept inzwischen gelöscht wurde.
+  final bool recipeAvailable;
+
+  /// Text für einen leeren Platz; ohne Angabe die Tageszeit.
+  final String? emptyText;
+
+  /// Label des Plus-Knopfs, z. B. „Mittag am Montag planen“.
+  final String addLabel;
+  final VoidCallback onAdd;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final Map<CustomSemanticsAction, VoidCallback>? actions;
+
+  /// Mit [onCook]/[onCooked] erscheint unter offenen Einträgen eine
+  /// Aktionszeile („Kochmodus starten“, „Gekocht“).
+  final VoidCallback? onCook;
+  final VoidCallback? onCooked;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FoodLogColors.of(context);
+    final theme = Theme.of(context);
+    final entry = this.entry;
+
+    if (entry == null) {
+      return GroupRow(
+        overline: emptyText == null ? null : slot.label,
+        title: emptyText ?? slot.label,
+        titleStyle: theme.textTheme.titleMedium?.copyWith(
+          color: colors.inkSecondary,
+        ),
+        showChevron: false,
+        onTap: onAdd,
+        semanticLabel: '${slot.label}, nichts geplant',
+        trailing: IconButton(
+          tooltip: addLabel,
+          onPressed: onAdd,
+          icon: Icon(Icons.add_rounded, color: colors.primary),
+        ),
+      );
+    }
+
+    final isRecipe = entry.recipeId != null && recipeAvailable;
+    final Widget leading = entry.cooked
+        ? SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(Icons.check_circle_rounded, color: colors.primary),
+          )
+        : isRecipe
+        ? RecipeThumb(photo: photo, size: 44)
+        : const SizedBox(width: 44);
+    final row = GroupRow(
+      leading: leading,
+      overline: slot.label,
+      title: entry.title,
+      subtitle: entry.cooked ? 'Gekocht' : null,
+      titleStyle: theme.textTheme.titleMedium?.copyWith(
+        color: entry.cooked ? colors.inkSecondary : null,
+        fontStyle: isRecipe ? null : FontStyle.italic,
+      ),
+      value: isRecipe ? '${entry.servings} Port.' : null,
+      onTap: onTap,
+      onLongPress: onLongPress,
+      customSemanticsActions: actions,
+      semanticLabel: [
+        slot.label,
+        entry.title,
+        if (isRecipe) '${entry.servings} Portionen',
+        if (entry.cooked) 'gekocht',
+      ].join(', '),
+    );
+    final showActions = !entry.cooked && (onCook != null || onCooked != null);
+    if (!showActions) return row;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(72, 0, 16, 12),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (isRecipe && onCook != null)
+                FilledButton.icon(
+                  style: tonalButtonStyle(context),
+                  onPressed: onCook,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: Text(
+                    'Kochmodus starten',
+                    semanticsLabel: 'Kochmodus für ${entry.title} starten',
+                  ),
+                ),
+              if (onCooked != null)
+                TextButton(
+                  onPressed: onCooked,
+                  child: Text(
+                    'Gekocht',
+                    semanticsLabel: '${entry.title} gekocht',
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -21,6 +21,19 @@ class ConsumeResult {
   final List<PantryItem> staplesToShopping;
 }
 
+/// Ergebnis von „Aufgebraucht“; enthält alles für „Rückgängig“.
+class UseUpResult {
+  const UseUpResult({required this.before, required this.shoppingChanges});
+
+  /// Stand des Artikels vor dem Aufbrauchen.
+  final PantryItem before;
+
+  /// Änderungen an der Einkaufsliste (nur bei Grundvorrat).
+  final List<ShoppingChange> shoppingChanges;
+
+  bool get addedToShoppingList => shoppingChanges.isNotEmpty;
+}
+
 /// Lebensmittel im Vorrat.
 class PantryStorage {
   PantryStorage({DatabaseOpener? opener})
@@ -201,6 +214,44 @@ class PantryStorage {
 
   void delete(String id) {
     _app.db.execute('DELETE FROM pantry_items WHERE id = ?', [id]);
+  }
+
+  /// Stellt einen Artikel unverändert wieder her („Rückgängig“).
+  void restore(PantryItem item) => write(_app.db, item);
+
+  /// „Aufgebraucht“: Grundvorrat bleibt mit Menge 0 stehen und kommt mit
+  /// der Nachkaufmenge auf die Einkaufsliste; andere Artikel werden entfernt.
+  UseUpResult useUp(PantryItem item) {
+    return _app.transaction(() {
+      if (item.staple) {
+        _app.db.execute(
+          'UPDATE pantry_items SET quantity = 0, updated_at = ? WHERE id = ?',
+          [DateTime.now().toIso8601String(), item.id],
+        );
+        return UseUpResult(
+          before: item,
+          shoppingChanges: ShoppingStorage.addRestock(_app.db, [item]),
+        );
+      }
+      _app.db.execute('DELETE FROM pantry_items WHERE id = ?', [item.id]);
+      return UseUpResult(before: item, shoppingChanges: const []);
+    });
+  }
+
+  /// Macht „Aufgebraucht“ rückgängig.
+  void undoUseUp(UseUpResult result) {
+    _app.transaction(() {
+      ShoppingStorage.revert(_app.db, result.shoppingChanges);
+      write(_app.db, result.before);
+    });
+  }
+
+  /// Setzt „Immer im Haus“ für einen Artikel.
+  void setStaple(PantryItem item, bool staple) {
+    _app.db.execute('UPDATE pantry_items SET staple = ? WHERE id = ?', [
+      staple ? 1 : 0,
+      item.id,
+    ]);
   }
 
   /// Sucht einen Vorratsartikel mit gleichem Namen (über den Vergleichs-
