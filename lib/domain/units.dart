@@ -65,6 +65,33 @@ abstract final class Units {
     'Scheibe',
   ];
 
+  // Ausgeschriebene Einheiten für VoiceOver: Einzahl und Mehrzahl.
+  static const Map<String, (String, String)> _spoken = {
+    gram: ('Gramm', 'Gramm'),
+    kilogram: ('Kilogramm', 'Kilogramm'),
+    _milligram: ('Milligramm', 'Milligramm'),
+    milliliter: ('Milliliter', 'Milliliter'),
+    liter: ('Liter', 'Liter'),
+    tablespoon: ('Esslöffel', 'Esslöffel'),
+    teaspoon: ('Teelöffel', 'Teelöffel'),
+    pinch: ('Prise', 'Prisen'),
+    knifePoint: ('Messerspitze', 'Messerspitzen'),
+    piece: ('Stück', 'Stück'),
+    clove: ('Zehe', 'Zehen'),
+    'Dose': ('Dose', 'Dosen'),
+    'Packung': ('Packung', 'Packungen'),
+    'Flasche': ('Flasche', 'Flaschen'),
+    'Scheibe': ('Scheibe', 'Scheiben'),
+  };
+
+  /// Einheit ausgeschrieben für VoiceOver, z. B. „l“ → „Liter“, bei
+  /// Mengen über 1 in der Mehrzahl („2 Packungen“).
+  static String spoken(String unit, double quantity) {
+    final forms = _spoken[unit];
+    if (forms == null) return unit;
+    return quantity > 1 ? forms.$2 : forms.$1;
+  }
+
   /// Standardeinheit für neue Einträge im Vorrat und auf der Einkaufsliste.
   static const String defaultUnit = piece;
 

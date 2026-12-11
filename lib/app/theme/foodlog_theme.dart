@@ -223,7 +223,14 @@ abstract final class FoodLogTheme {
       chipTheme: ChipThemeData(
         backgroundColor: c.background,
         selectedColor: c.primary,
-        labelStyle: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+        // Ausgewählte Chips liegen auf primary, die Schrift muss mitwechseln.
+        labelStyle: text.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: WidgetStateColor.resolveWith(
+            (states) =>
+                states.contains(WidgetState.selected) ? c.onPrimary : c.ink,
+          ),
+        ),
         secondaryLabelStyle: text.bodyMedium?.copyWith(
           color: c.onPrimary,
           fontWeight: FontWeight.w700,

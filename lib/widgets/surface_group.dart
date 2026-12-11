@@ -66,6 +66,9 @@ class SurfaceGroup extends StatelessWidget {
   final double dividerIndent;
   final EdgeInsetsGeometry margin;
 
+  /// Einzug der Trennlinie vor einer [GroupLinkRow].
+  static const double linkDividerIndent = 16;
+
   @override
   Widget build(BuildContext context) {
     final colors = FoodLogColors.of(context);
@@ -81,7 +84,15 @@ class SurfaceGroup extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) Divider(indent: dividerIndent, height: 1),
+                // Eine Link-Zeile am Ende („Alle anzeigen“) wird mit
+                // kurzem Einzug abgetrennt.
+                if (i > 0)
+                  Divider(
+                    indent: children[i] is GroupLinkRow
+                        ? linkDividerIndent
+                        : dividerIndent,
+                    height: 1,
+                  ),
                 children[i],
               ],
             ],
@@ -121,7 +132,8 @@ class IconTile extends StatelessWidget {
 ///
 /// [value] ist eine kurze Angabe rechts (z. B. Anzahl oder „4 Port.“); bei
 /// großer Schrift rückt sie unter den Titel. [trailing] ist ein Bedienelement
-/// und bleibt immer rechts.
+/// und bleibt rechts; mit [stackTrailing] rückt es bei großer Schrift
+/// ebenfalls unter Titel und Untertitel (z. B. ein Badge).
 class GroupRow extends StatelessWidget {
   const GroupRow({
     super.key,
@@ -141,6 +153,10 @@ class GroupRow extends StatelessWidget {
     this.customSemanticsActions,
     this.minHeight = 60,
     this.titleMaxLines,
+    this.stackTrailing = false,
+    this.titlePrefix,
+    this.note,
+    this.noteColor,
   });
 
   final String title;
@@ -164,12 +180,24 @@ class GroupRow extends StatelessWidget {
   final double minHeight;
   final int? titleMaxLines;
 
+  /// Bei großer Schrift steht [trailing] 6 pt unter Titel und Untertitel.
+  final bool stackTrailing;
+
+  /// Kleines Symbol vor dem Titel (z. B. eine Pinnadel); für VoiceOver
+  /// ausgeblendet.
+  final IconData? titlePrefix;
+
+  /// Hinweiszeile unter dem Untertitel, z. B. „Oft noch gut – prüfen“.
+  final String? note;
+  final Color? noteColor;
+
   @override
   Widget build(BuildContext context) {
     final colors = FoodLogColors.of(context);
     final theme = Theme.of(context);
     final start = leading ?? (icon == null ? null : IconTile(icon: icon!));
     final stacked = useStackedLayout(context);
+    final trailingBelow = stacked && stackTrailing && trailing != null;
     final valueText = value == null
         ? null
         : Text(
@@ -178,6 +206,13 @@ class GroupRow extends StatelessWidget {
               color: colors.inkSecondary,
             ),
           );
+
+    final titleText = Text(
+      title,
+      maxLines: titleMaxLines,
+      overflow: titleMaxLines == null ? null : TextOverflow.ellipsis,
+      style: titleStyle ?? theme.textTheme.titleMedium,
+    );
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,12 +224,18 @@ class GroupRow extends StatelessWidget {
               color: colors.inkSecondary,
             ),
           ),
-        Text(
-          title,
-          maxLines: titleMaxLines,
-          overflow: titleMaxLines == null ? null : TextOverflow.ellipsis,
-          style: titleStyle ?? theme.textTheme.titleMedium,
-        ),
+        if (titlePrefix == null)
+          titleText
+        else
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Icon(titlePrefix, size: 14, color: colors.inkSecondary),
+              ),
+              const SizedBox(width: 4),
+              Flexible(child: titleText),
+            ],
+          ),
         if (subtitle != null)
           Text(
             subtitle!,
@@ -202,10 +243,18 @@ class GroupRow extends StatelessWidget {
               color: subtitleColor ?? colors.inkSecondary,
             ),
           ),
+        if (note != null)
+          Text(
+            note!,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: noteColor ?? colors.inkSecondary,
+            ),
+          ),
         if (stacked && valueText != null) ...[
           const SizedBox(height: 2),
           valueText,
         ],
+        if (trailingBelow) ...[const SizedBox(height: 6), trailing!],
       ],
     );
 
@@ -221,7 +270,10 @@ class GroupRow extends StatelessWidget {
               const SizedBox(width: 8),
               valueText,
             ],
-            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+            if (trailing != null && !trailingBelow) ...[
+              const SizedBox(width: 8),
+              trailing!,
+            ],
             if (showChevron && onTap != null) const ListChevron(),
           ],
         ),

@@ -312,6 +312,18 @@ abstract final class Quantities {
       ? formatAmount(Amount(quantity), unit)
       : '';
 
+  /// Gespeicherte Menge für VoiceOver mit ausgeschriebener Einheit
+  /// („2 Liter“, „500 Gramm“); 0 ergibt einen leeren Text.
+  static String spokenStored(double quantity, String unit) {
+    if (quantity <= 0 || !quantity.isFinite) return '';
+    final rounded = roundForKitchen(quantity, unit);
+    final text = formatNumber(rounded.value);
+    final spokenUnit = rounded.unit;
+    return spokenUnit == null
+        ? text
+        : '$text ${Units.spoken(spokenUnit, rounded.value)}';
+  }
+
   /// Rechnet eine Zutatenzeile von [original] auf [target] Portionen um.
   /// Zeilen ohne Menge, mit Prise/Msp. oder „nach Geschmack" bleiben
   /// unverändert.

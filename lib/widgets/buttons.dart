@@ -22,6 +22,8 @@ ButtonStyle tonalButtonStyle(BuildContext context) {
   return FilledButton.styleFrom(
     backgroundColor: colors.primarySoft,
     foregroundColor: colors.onPrimarySoft,
+    disabledBackgroundColor: colors.primarySoft.withValues(alpha: 0.5),
+    disabledForegroundColor: colors.onPrimarySoft.withValues(alpha: 0.4),
     minimumSize: const Size(64, 44),
     padding: const EdgeInsets.symmetric(horizontal: 16),
     textStyle: Theme.of(context).textTheme.labelLarge

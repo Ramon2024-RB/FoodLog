@@ -159,6 +159,7 @@ class _TodayPageState extends State<TodayPage> with DataPage {
     return [
       const GroupSectionTitle(title: 'Heute geplant'),
       SurfaceGroup(
+        dividerIndent: 72,
         children: [
           for (final slot in MealSlot.values)
             _slot(
@@ -167,7 +168,13 @@ class _TodayPageState extends State<TodayPage> with DataPage {
               today,
             ),
           GroupRow(
-            icon: Icons.calendar_month_rounded,
+            // Gleiche Breite wie die Tageszeit-Spalte der Planzeilen.
+            leading: const SizedBox(
+              width: 44,
+              child: Center(
+                child: IconTile(icon: Icons.calendar_month_rounded),
+              ),
+            ),
             title: 'Wochenplan',
             subtitle: '$_weekPlanned von 14 Mahlzeiten geplant',
             onTap: () => openMealPlanner(context),
@@ -233,11 +240,11 @@ class _TodayPageState extends State<TodayPage> with DataPage {
                     useUpPantryItem(context, stores, item),
               },
             ),
+          GroupLinkRow(
+            label: 'Alle im Vorrat anzeigen',
+            onTap: () => AppScope.of(context).openTab(AppTab.pantry),
+          ),
         ],
-      ),
-      GroupLinkRow(
-        label: 'Alle im Vorrat anzeigen',
-        onTap: () => AppScope.of(context).openTab(AppTab.pantry),
       ),
     ];
   }
@@ -254,12 +261,12 @@ class _TodayPageState extends State<TodayPage> with DataPage {
           covers: _covers,
           stores: stores,
           showShoppingButton: false,
-        ),
-        GroupLinkRow(
-          label: 'Alle anzeigen',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const CookSuggestionsPage(),
+          link: GroupLinkRow(
+            label: 'Alle anzeigen',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CookSuggestionsPage(),
+              ),
             ),
           ),
         ),

@@ -222,4 +222,15 @@ void main() {
       expect(Quantities.formatNumber(1.999), '2');
     });
   });
+
+  group('VoiceOver', () {
+    test('Einheiten werden ausgeschrieben', () {
+      expect(Quantities.spokenStored(2, 'l'), '2 Liter');
+      expect(Quantities.spokenStored(500, 'g'), '500 Gramm');
+      expect(Quantities.spokenStored(1, 'Packung'), '1 Packung');
+      expect(Quantities.spokenStored(3, 'Packung'), '3 Packungen');
+      expect(Quantities.spokenStored(1.5, 'EL'), '1,5 Esslöffel');
+      expect(Quantities.spokenStored(0, 'g'), '');
+    });
+  });
 }

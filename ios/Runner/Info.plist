@@ -39,7 +39,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>FoodLog greift auf deine Fotos zu, damit du Bilder zu deinen Rezepten hinzufügen kannst. Die ausgewählten Bilder bleiben ausschließlich auf deinem iPhone.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Deine Sprache wird nur auf diesem iPhone erkannt und nicht übertragen.</string>
+	<string>FoodLog erkennt deine Sprache, damit du Artikel per Sprache auf die Einkaufsliste setzen kannst. Die Erkennung läuft nur auf diesem iPhone, nichts wird übertragen.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

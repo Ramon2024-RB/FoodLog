@@ -40,12 +40,13 @@ class PantryRow extends StatelessWidget {
     final theme = Theme.of(context);
     final label = ExpiryLabels.of(item, today);
     final details = pantryDetails(item);
-    final subtitle = label?.hint == null ? details : '$details\n${label!.hint}';
 
     final row = GroupRow(
       title: item.name,
-      subtitle: subtitle,
-      subtitleColor: label?.hint == null ? null : colors.warning,
+      subtitle: details,
+      // Nur der Hinweis („Oft noch gut – prüfen“) ist farbig hervorgehoben.
+      note: label?.hint,
+      noteColor: colors.warning,
       onTap: onTap,
       onLongPress: onLongPress,
       showChevron: false,
@@ -57,10 +58,9 @@ class PantryRow extends StatelessWidget {
         ?label?.spoken,
         ?label?.hint,
       ].join(', '),
-      leading: item.staple
-          ? Icon(Icons.push_pin_rounded, size: 14, color: colors.inkSecondary)
-          : null,
+      titlePrefix: item.staple ? Icons.push_pin_rounded : null,
       trailing: label == null ? null : StatusBadge.expiry(label),
+      stackTrailing: true,
       titleStyle: theme.textTheme.titleMedium,
       minHeight: 60,
     );

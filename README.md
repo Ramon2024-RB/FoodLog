@@ -27,9 +27,9 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
 - **Spracheingabe** in der Einkaufsliste: „Milch, 2 Eier und Tomaten“ wird in
   einzelne Artikel zerlegt und vor dem Übernehmen zur Auswahl gezeigt. Die
   Sprache wird ausschließlich auf dem Gerät erkannt.
-- **Siri-Kurzbefehle**: „Zur FoodLog Einkaufsliste hinzufügen“ trägt Artikel
-  ein, ohne die App zu öffnen; „FoodLog Einkaufsliste öffnen“ springt zum
-  Einkauf.
+- **Siri-Kurzbefehle**: „Zur FoodLog-Einkaufsliste hinzufügen“ (auch
+  „FoodLog-Einkaufsliste ergänzen“) trägt Artikel ein, ohne die App zu öffnen;
+  „FoodLog-Einkaufsliste öffnen“ springt zum Einkauf.
 - **Wischen zum Löschen** mit „Rückgängig“ in allen Listen.
 - **Backup**: alle Daten inklusive Fotos und Einstellungen als `.foodlog`-Datei
   über das Teilen-Menü oder „Speichern unter …“. Beim Wiederherstellen wird
@@ -85,14 +85,14 @@ geänderten Tabellen auch im Swift-Code nachgezogen werden.
 1. `flutter build ios` bzw. in Xcode bauen; Tests mit Cmd+U (enthält die
    Swift-Tests in `RunnerTests`).
 2. App auf dem iPhone einmal öffnen (legt die Datenbank an).
-3. Siri (Sprache Deutsch): „Zur FoodLog Einkaufsliste hinzufügen“ → Siri
+3. Siri (Sprache Deutsch): „Zur FoodLog-Einkaufsliste hinzufügen“ → Siri
    fragt „Was soll auf die Einkaufsliste?“ → „Milch, 2 Eier und Tomaten“ →
    Antwort „Milch, Eier und Tomaten stehen auf deiner Einkaufsliste.“
    Danach in der App prüfen: drei Artikel in den richtigen Abteilungen;
    „Milch“ ein zweites Mal hinzufügen ergibt keinen doppelten Eintrag.
 4. Dasselbe bei geöffneter App auf dem Tab Einkauf: die Artikel erscheinen
    sofort.
-5. „FoodLog Einkaufsliste öffnen“ bei beendeter und bei geöffneter App.
+5. „FoodLog-Einkaufsliste öffnen“ bei beendeter und bei geöffneter App.
 6. Kurzbefehle-App: beide Kurzbefehle erscheinen unter FoodLog.
 7. Mikrofon in der Einkaufsliste: Erlaubnisdialoge beim ersten Tippen,
    „Ich höre zu …“, Ende nach 2 s Stille, Auswahl vor dem Übernehmen,

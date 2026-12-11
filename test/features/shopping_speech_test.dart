@@ -91,8 +91,12 @@ void main() {
       find.widgetWithText(FilterChip, 'Tomaten'),
     );
     expect(tomatoes.selected, isFalse);
+    expect(
+      find.text('Tippe auf einen Artikel, um ihn abzuwählen.'),
+      findsOneWidget,
+    );
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Hinzufügen'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Hinzufügen (2)'));
     await AppHarness.settle(tester);
 
     expect(find.byType(FilterChip), findsNothing);

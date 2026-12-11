@@ -159,14 +159,24 @@ void main() {
     );
 
     await tester.scrollUntilVisible(
-      find.text('„Zur FoodLog Einkaufsliste hinzufügen“'),
+      find.text('„Zur FoodLog-Einkaufsliste hinzufügen“'),
       200,
     );
     expect(find.text('Siri & Kurzbefehle'), findsOneWidget);
-    expect(find.text('„FoodLog Einkaufsliste öffnen“'), findsOneWidget);
+    expect(find.text('„FoodLog-Einkaufsliste öffnen“'), findsOneWidget);
+    expect(find.text('Auch: „FoodLog-Einkaufsliste ergänzen“'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.text('Kontakt'), 200);
+    await tester.scrollUntilVisible(find.text('E-Mail schreiben'), 200);
     expect(find.text('support@ramorift.com'), findsOneWidget);
+    // Ohne Mail-App (hier: ohne Plattform) wird die Adresse kopiert.
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -300));
+    await AppHarness.settle(tester);
+    await tester.tap(find.text('E-Mail schreiben'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await AppHarness.settle(tester);
+    expect(find.text('Adresse kopiert'), findsOneWidget);
   });
 
   testWidgets('Kochmodus blättert durch die Schritte und startet Timer', (
@@ -263,6 +273,58 @@ void main() {
     await tester.tap(find.text('Timer 10:00'));
     await AppHarness.settle(tester);
     expect(find.textContaining('Mitteilungen sind aus'), findsNothing);
+  });
+
+  testWidgets('Rezept in mehreren Ordnern: Bearbeiten behält alle', (
+    tester,
+  ) async {
+    harness = AppHarness.create();
+    await tester.runAsync(() async {
+      await _seed(harness);
+      final recipes = RecipeStorage();
+      await recipes.initialize();
+      recipes.saveFolder(
+        const RecipeFolder(id: 'f1', name: 'Asiatisch', parentId: null),
+      );
+      recipes.saveFolder(
+        const RecipeFolder(id: 'f2', name: 'Schnell', parentId: null),
+      );
+      recipes.saveRecipe(_curry().copyWith(folderIds: ['f1', 'f2']));
+    });
+    await harness.pump(tester);
+
+    await tester.tap(find.text('Rezepte').last);
+    await AppHarness.settle(tester);
+    // Der Ordner „Schnell“ zeigt das Rezept ebenso wie „Asiatisch“.
+    for (final folder in ['Asiatisch', 'Schnell']) {
+      await tester.tap(find.text(folder).first);
+      await AppHarness.settle(tester);
+      expect(find.text('Gemüsecurry'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Gemüsecurry'))).pop();
+      await AppHarness.settle(tester);
+    }
+
+    await tester.tap(find.text('Asiatisch').first);
+    await AppHarness.settle(tester);
+    await tester.tap(find.text('Gemüsecurry'));
+    await AppHarness.settle(tester);
+    await tester.tap(find.text('Bearbeiten'));
+    await AppHarness.settle(tester);
+    expect(find.text('Asiatisch, Schnell'), findsWidgets);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Gemüsecurry'),
+      'Rotes Gemüsecurry',
+    );
+    await tester.tap(find.text('Speichern'));
+    await AppHarness.settle(tester);
+
+    final recipe = await tester.runAsync(() async {
+      final recipes = RecipeStorage();
+      await recipes.initialize();
+      return recipes.getRecipe('curry');
+    });
+    expect(recipe!.title, 'Rotes Gemüsecurry');
+    expect(recipe.folderIds, ['f1', 'f2']);
   });
 
   testWidgets('Dunkle Darstellung und große Schrift ohne Fehler', (

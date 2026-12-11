@@ -139,12 +139,16 @@ class SuggestionGroup extends StatelessWidget {
     required this.covers,
     required this.stores,
     this.showShoppingButton = true,
+    this.link,
   });
 
   final List<RecipeMatch> matches;
   final Map<String, RecipePhoto> covers;
   final Stores stores;
   final bool showShoppingButton;
+
+  /// Link-Zeile als letzte Zeile der Gruppe, z. B. „Alle anzeigen“.
+  final GroupLinkRow? link;
 
   @override
   Widget build(BuildContext context) {
@@ -178,6 +182,7 @@ class SuggestionGroup extends StatelessWidget {
                 ),
             ],
           ),
+        ?link,
       ],
     );
   }

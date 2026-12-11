@@ -13,6 +13,7 @@ import '../../widgets/editor_sheet.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/surface_group.dart';
 import '../common/stores.dart';
+import 'folder_selection_sheet.dart';
 import 'recipe_search.dart';
 
 /// Öffnet den Rezepteditor („Neues Rezept“ bzw. „Rezept bearbeiten“).
@@ -278,38 +279,23 @@ class _RecipeEditorState extends State<_RecipeEditor> {
   }
 
   Future<void> _chooseFolder() async {
-    const none = '';
-    final current = _folderIds.isEmpty ? none : _folderIds.first;
-    final choice = await showOptionsSheet<String>(
+    final selection = await showFolderSelection(
       context,
-      title: 'Ordner',
-      options: [
-        SheetOption(
-          value: none,
-          label: 'Kein Ordner',
-          selected: current == none,
-        ),
-        for (final (folder, _) in RecipeSearch.tree(_folders))
-          SheetOption(
-            value: folder.id,
-            label: RecipeSearch.folderPath(folder, _folders),
-            icon: Icons.folder_rounded,
-            selected: current == folder.id,
-          ),
-      ],
+      folders: _folders,
+      selected: _folderIds,
     );
-    if (choice == null || !mounted) return;
-    setState(() => _folderIds = choice == none ? [] : [choice]);
+    if (selection == null || !mounted) return;
+    setState(() => _folderIds = selection);
   }
 
   String get _folderLabel {
-    if (_folderIds.isEmpty) return 'Kein Ordner';
-    final folder = _folders
-        .where((item) => item.id == _folderIds.first)
-        .firstOrNull;
-    return folder == null
-        ? 'Kein Ordner'
-        : RecipeSearch.folderPath(folder, _folders);
+    final names = [
+      for (final id in _folderIds)
+        if (_folders.where((item) => item.id == id).firstOrNull
+            case final folder?)
+          RecipeSearch.folderPath(folder, _folders),
+    ];
+    return names.isEmpty ? 'Kein Ordner' : names.join(', ');
   }
 
   void _addIngredient({required bool heading}) {

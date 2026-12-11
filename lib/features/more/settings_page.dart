@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_scope.dart';
 import '../../app/legal_info.dart';
@@ -58,9 +59,18 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Future<void> _copyEmail() async {
+  /// Öffnet eine neue Mail; gibt es kein Mail-Konto, wird die Adresse
+  /// kopiert.
+  Future<void> _writeEmail() async {
+    var opened = false;
+    try {
+      opened = await launchUrl(LegalInfo.mailUri);
+    } on Object catch (error) {
+      debugPrint('FoodLog: Mail nicht geöffnet – $error');
+    }
+    if (opened) return;
     await Clipboard.setData(const ClipboardData(text: LegalInfo.email));
-    if (mounted) showMessage(context, 'E-Mail-Adresse kopiert');
+    if (mounted) showMessage(context, 'Adresse kopiert');
   }
 
   void _open(Widget page) {
@@ -130,19 +140,13 @@ class _SettingsPageState extends State<SettingsPage> {
               children: [
                 GroupRow(
                   icon: Icons.add_shopping_cart_rounded,
-                  title: '„Zur FoodLog Einkaufsliste hinzufügen“',
-                  subtitle: 'Siri fragt, was auf die Liste soll',
-                  showChevron: false,
-                ),
-                GroupRow(
-                  icon: Icons.playlist_add_rounded,
-                  title: '„FoodLog Einkaufsliste ergänzen“',
-                  subtitle: 'Mehrere Artikel auf einmal möglich',
+                  title: '„Zur FoodLog-Einkaufsliste hinzufügen“',
+                  subtitle: 'Auch: „FoodLog-Einkaufsliste ergänzen“',
                   showChevron: false,
                 ),
                 GroupRow(
                   icon: Icons.shopping_cart_rounded,
-                  title: '„FoodLog Einkaufsliste öffnen“',
+                  title: '„FoodLog-Einkaufsliste öffnen“',
                   subtitle: 'Öffnet den Einkauf',
                   showChevron: false,
                 ),
@@ -206,17 +210,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 GroupRow(
                   icon: Icons.mail_rounded,
-                  title: 'Kontakt',
+                  title: 'E-Mail schreiben',
                   subtitle: LegalInfo.email,
-                  onTap: _copyEmail,
-                  trailing: Icon(
-                    Icons.copy_rounded,
-                    size: 20,
-                    color: colors.inkSecondary,
-                  ),
-                  showChevron: false,
-                  semanticLabel:
-                      'Kontakt, ${LegalInfo.email}, Adresse kopieren',
+                  onTap: _writeEmail,
+                  semanticLabel: 'E-Mail an ${LegalInfo.email} schreiben',
                 ),
               ],
             ),

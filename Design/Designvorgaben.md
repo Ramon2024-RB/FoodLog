@@ -199,7 +199,9 @@ Großer Titel „Heute“, darunter „Mittwoch, 10. Dezember“ (`bodyMedium` `
    `labelMedium` `inkSecondary`, darunter Titel `titleMedium`, rechts „4 Port.“. Tippen → Rezeptdetail mit
    geplanten Portionen. Unter einer Rezeptzeile (noch nicht gekocht) eine Aktionszeile, Einzug 72:
    Tonal-Button „Kochmodus starten“ (`play_arrow_rounded`) und Text-Button „Gekocht“ (→ Vorratsabzug 3.2).
-   Freitext: Titel kursiv, kein Bild, nur „Gekocht“. Gekocht: `check_circle_rounded` statt Bild, Titel
+   Freitext (Variante A): Titel kursiv, kein Bild, keine Aktionszeile und kein Chevron; „Gekocht“ steht als
+   Text-Button rechts in der Zeile (VoiceOver „Nudelsalat gekocht“). Ab großer Schrift (`useStackedLayout`)
+   stattdessen Aktionszeile, Einzug 72, mit Tonal-Button „Gekocht“ (`check_rounded`). Gekocht: `check_circle_rounded` statt Bild, Titel
    `inkSecondary`, Untertitel „Gekocht“, keine Aktionszeile. Leer: „Noch nichts geplant“ `inkSecondary`,
    rechts `add_rounded` (Label „Mittag heute planen“) → Sheet „Rezept wählen“ für heute.
    Letzte Zeile der Gruppe: `calendar_month_rounded` „Wochenplan“, Untertitel „5 von 14 Mahlzeiten geplant“ → 3.2.
@@ -252,15 +254,18 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
 - Abschnitt „Zuletzt geändert“: 5 Rezeptzeilen. Bei Suche: nur Trefferliste (Titel und Zutaten).
 - **Ordnerseite** (eigene Seite mit `LargeTitleScaffold`, Titel = Ordnername): Unterordner, dann Rezeptzeilen.
   Leer: `folder_rounded`, „Noch keine Rezepte in diesem Ordner“, „Lege ein Rezept an oder verschiebe eins hierher.“
-- Rezept-Aktionen: „Kochmodus“, „Zum Plan hinzufügen“, „In Ordner verschieben“, „Löschen“ (rot). Wischen löscht.
+- Ein Rezept kann in mehreren Ordnern liegen und erscheint auf jeder dieser Ordnerseiten.
+- Rezept-Aktionen: „Kochmodus“, „Zum Plan hinzufügen“, „Ordner …“, „Löschen“ (rot). Wischen löscht.
+  „Ordner …“ öffnet ein Sheet „Ordner“ mit Mehrfachauswahl (Haken `check_rounded` `primary` rechts, Tippen
+  schaltet um) und Primär-Button „Fertig“; Wegwischen ändert nichts.
 - Leer: `menu_book_rounded`, „Noch keine Rezepte“, „Sammle deine Lieblingsgerichte an einem Ort.“, „Rezept anlegen“.
 
 ### 3.4 Rezeptdetail und Rezepteditor
 
 **Detail** (eigene Seite): Leiste mit Zurück, `NavTextAction` „Bearbeiten“ und Mehr-Menü („Zum Plan
-hinzufügen“, „In Ordner verschieben“, „Gekocht“, Trenner, „Rezept löschen“ rot).
+hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ rot).
 - Kopfbild 4:3, Rand 16, Radius 20 (nur wenn vorhanden). Titel `headlineMedium`, Metazeile
-  `labelMedium` `inkSecondary`: `schedule_rounded` „30 Min.“ · Ordnername.
+  `labelMedium` `inkSecondary`: `schedule_rounded` „30 Min.“ · Ordnernamen (mehrere mit Komma).
 - **„Ergibt“:** Gruppe mit Zeile „Ergibt“, Wert mit Einheit („4 Portionen“, „12 Stück“, „1 Kuchen“), rechts
   zwei Kreise 36 `primarySoft` mit `remove_rounded`/`add_rounded` (Tap 44). Bei Abweichung Fußzeile
   „Mengen umgerechnet“ + Text-Button „Zurücksetzen“.
@@ -276,7 +281,8 @@ hinzufügen“, „In Ordner verschieben“, „Gekocht“, Trenner, „Rezept l
 
 **Editor** (Editor-Sheet „Neues Rezept“ / „Rezept bearbeiten“, Pflicht: Titel):
 1. Foto 4:3 (`primarySoft`, `add_a_photo_rounded`, „Foto hinzufügen“) → „Foto aufnehmen“, „Aus Fotos
-   wählen“, ggf. „Foto entfernen“ (rot). 2. Titel („z. B. Gemüsecurry“), Ordner, Zubereitungszeit (Min.).
+   wählen“, ggf. „Foto entfernen“ (rot). 2. Titel („z. B. Gemüsecurry“), Ordner (alle zugeordneten, mit
+   Komma; Tippen → Mehrfachauswahl wie „Ordner …“), Zubereitungszeit (Min.).
 3. „Ergibt“: Zahl + Einheit genau **Portionen / Stück / Kuchen** (`SegmentedButton`).
 4. „Zutaten“: je Zeile ein Feld („250 g Mehl“). Darunter Text-Buttons „Zutat hinzufügen“ und
    „Zwischenüberschrift hinzufügen“; Zwischenüberschrift als Zeile 15/800 mit Hinweis „z. B. Für den Teig“.
@@ -366,6 +372,8 @@ Button, Wischen entfernt nur die Markierung (Fußzeile: „Der Artikel bleibt im
    Fußzeile „Bei „System“ folgt FoodLog der Einstellung deines iPhones.“
 2. „Kochtimer“: `notifications_rounded` „Mitteilungen“, Untertitel „Werden beim ersten Timer erfragt“ /
    „Erlaubt“ / „Aus – in den iPhone-Einstellungen änderbar“ (dann öffnet Tippen die iOS-Einstellungen der App).
+   „Siri & Kurzbefehle“: `add_shopping_cart_rounded` „„Zur FoodLog-Einkaufsliste hinzufügen““ (Untertitel
+   „Auch: „FoodLog-Einkaufsliste ergänzen““) und `shopping_cart_rounded` „„FoodLog-Einkaufsliste öffnen““.
 3. „Datenschutz“: `lock_rounded` „Alle Daten bleiben auf diesem Gerät“, `inventory_2_rounded` „Regelmäßig
    sichern“ (→ Backup), `privacy_tip_rounded` „Datenschutzerklärung“ (→ Seite).
    Fußzeile: „FoodLog speichert Rezepte, Fotos, Vorrat, Einkaufsliste und Essensplan ausschließlich auf
@@ -374,8 +382,10 @@ Button, Wischen entfernt nur die Markierung (Fußzeile: „Der Artikel bleibt im
    Verlust des Geräts verloren. Erstelle deshalb regelmäßig ein Backup unter Mehr → Backup.“
 4. „Hinweis“: Fußzeile „Die Angaben zur Haltbarkeit ersetzen nicht die eigene Prüfung der Lebensmittel.“
 5. „Über FoodLog“: `info_rounded` „Version“ („1.0.0 (1)“), `description_rounded` „Lizenzen“
-   (`showLicensePage`), `mail_rounded` „Kontakt“ mit Untertitel `support@ramorift.com`; Tippen öffnet eine
-   neue Mail (`mailto:`), geht das nicht, wird die Adresse kopiert (SnackBar „E-Mail-Adresse kopiert“).
+   (`showLicensePage`), `mail_rounded` „E-Mail schreiben“ mit Untertitel `support@ramorift.com` (VoiceOver
+   „E-Mail an support@ramorift.com schreiben“); Tippen öffnet über `url_launcher` eine neue Mail
+   (`mailto:support@ramorift.com?subject=FoodLog`, Betreff URL-kodiert). Das öffnet nur die Mail-App, FoodLog
+   selbst sendet nichts. Geht das nicht (kein Mail-Konto), wird die Adresse kopiert (SnackBar „Adresse kopiert“).
 
 **LegalInfo** (`lib/app/legal_info.dart`): nur `static const String email = 'support@ramorift.com';`. Kein Name,
 keine Anschrift. **Datenschutzerklärung** (`lib/app/privacy_policy.dart`, `PrivacySection`-Liste wie in der

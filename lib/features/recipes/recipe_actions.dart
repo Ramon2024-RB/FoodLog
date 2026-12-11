@@ -9,6 +9,7 @@ import '../../widgets/feedback.dart';
 import '../common/stores.dart';
 import '../cooking/cooking_mode_page.dart';
 import '../meal_planner/plan_sheets.dart';
+import 'folder_selection_sheet.dart';
 import 'recipe_detail_page.dart';
 import 'recipe_search.dart';
 
@@ -125,39 +126,20 @@ Future<bool> confirmAndDeleteRecipe(
   }
 }
 
-/// „In Ordner verschieben“: Auswahl genau eines Ordners oder keines.
-Future<void> moveRecipeToFolder(
+/// „Ordner …“: Mehrfachauswahl der Ordner, in denen das Rezept liegt.
+Future<void> chooseRecipeFolders(
   BuildContext context,
   Stores stores,
   Recipe recipe,
 ) async {
-  final folders = stores.recipes.getFolders();
-  const none = '';
-  final current = recipe.folderIds.isEmpty ? none : recipe.folderIds.first;
-  final choice = await showOptionsSheet<String>(
+  final selection = await showFolderSelection(
     context,
-    title: 'In Ordner verschieben',
-    options: [
-      SheetOption(
-        value: none,
-        label: 'Kein Ordner',
-        icon: Icons.folder_off_rounded,
-        selected: current == none,
-      ),
-      for (final (folder, _) in RecipeSearch.tree(folders))
-        SheetOption(
-          value: folder.id,
-          label: RecipeSearch.folderPath(folder, folders),
-          icon: Icons.folder_rounded,
-          selected: current == folder.id,
-        ),
-    ],
+    folders: stores.recipes.getFolders(),
+    selected: recipe.folderIds,
   );
-  if (choice == null || !context.mounted) return;
+  if (selection == null || !context.mounted) return;
   try {
-    stores.recipes.saveRecipe(
-      recipe.copyWith(folderIds: choice == none ? const [] : [choice]),
-    );
+    stores.recipes.saveRecipe(recipe.copyWith(folderIds: selection));
   } on Object catch (error) {
     showFailure(context, saveFailedText, error: error);
   }
@@ -232,7 +214,7 @@ Future<void> showRecipeActions(
       ),
       SheetOption(
         value: 'folder',
-        label: 'In Ordner verschieben',
+        label: 'Ordner …',
         icon: Icons.folder_rounded,
       ),
       SheetOption(
@@ -254,7 +236,7 @@ Future<void> showRecipeActions(
     case 'plan':
       await addRecipeToPlan(context, stores, recipe);
     case 'folder':
-      await moveRecipeToFolder(context, stores, recipe);
+      await chooseRecipeFolders(context, stores, recipe);
     case 'delete':
       await confirmAndDeleteRecipe(context, stores, recipe);
   }

@@ -25,4 +25,12 @@ void main() {
     expect(buffer.toString().trim(), published.trim());
     expect(PrivacyPolicy.sections.last.paragraphs, [LegalInfo.email]);
   });
+
+  test('Kontakt öffnet eine Mail mit kodiertem Betreff', () {
+    expect(
+      LegalInfo.mailUri.toString(),
+      'mailto:support@ramorift.com?subject=FoodLog',
+    );
+    expect(LegalInfo.mailUri.queryParameters['subject'], 'FoodLog');
+  });
 }

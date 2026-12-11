@@ -56,11 +56,12 @@ abstract final class RecipeSearch {
   }
 
   /// Name des ersten Ordners eines Rezepts oder `null`.
-  static String? folderName(Recipe recipe, List<RecipeFolder> folders) {
-    for (final id in recipe.folderIds) {
-      final folder = folders.where((item) => item.id == id).firstOrNull;
-      if (folder != null) return folder.name;
-    }
-    return null;
+  /// Namen aller Ordner des Rezepts („Kuchen, Schnell“) oder `null`.
+  static String? folderNames(Recipe recipe, List<RecipeFolder> folders) {
+    final names = [
+      for (final id in recipe.folderIds)
+        ?folders.where((item) => item.id == id).firstOrNull?.name,
+    ];
+    return names.isEmpty ? null : names.join(', ');
   }
 }

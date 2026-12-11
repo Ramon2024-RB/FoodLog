@@ -549,6 +549,7 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
         focusNode: _inputFocus,
         onSubmit: _submit,
         listening: _listening != _Listening.off,
+        finishing: _listening == _Listening.finishing,
         onMicrophone: _speech == SpeechAvailability.unavailable
             ? null
             : _onMicrophone,
@@ -585,6 +586,7 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
                 showChevron: false,
                 minHeight: 52,
                 semanticLabel: '${item.name}, Immer im Haus, fehlt',
+                stackTrailing: true,
                 trailing: FilledButton(
                   style: tonalButtonStyle(context),
                   onPressed: () => _addStaple(item),
@@ -663,6 +665,7 @@ class _InputCard extends StatelessWidget {
     required this.focusNode,
     required this.onSubmit,
     required this.listening,
+    required this.finishing,
     required this.onMicrophone,
   });
 
@@ -670,6 +673,9 @@ class _InputCard extends StatelessWidget {
   final FocusNode focusNode;
   final VoidCallback onSubmit;
   final bool listening;
+
+  /// Aufnahme beendet, der letzte Text wird noch erkannt.
+  final bool finishing;
   final VoidCallback? onMicrophone;
 
   @override
@@ -697,7 +703,11 @@ class _InputCard extends StatelessWidget {
               onTapOutside: (_) => focusNode.unfocus(),
               style: Theme.of(context).textTheme.bodyLarge,
               decoration: InputDecoration(
-                hintText: listening ? 'Ich höre zu …' : 'Artikel hinzufügen',
+                hintText: finishing
+                    ? 'Einen Moment …'
+                    : listening
+                    ? 'Ich höre zu …'
+                    : 'Artikel hinzufügen',
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 isCollapsed: true,
               ),
@@ -706,6 +716,25 @@ class _InputCard extends StatelessWidget {
           ListenableBuilder(
             listenable: controller,
             builder: (context, _) {
+              if (finishing) {
+                return Semantics(
+                  label: 'Sprache wird erkannt',
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }
               if (listening) {
                 return IconButton(
                   tooltip: 'Spracheingabe beenden',
@@ -759,6 +788,8 @@ class _SpokenPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FoodLogColors.of(context);
+    final theme = Theme.of(context);
     final count = entries.length - unselected.length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -770,12 +801,41 @@ class _SpokenPreview extends StatelessWidget {
             runSpacing: 8,
             children: [
               for (var i = 0; i < entries.length; i++)
-                FilterChip(
-                  label: Text(_label(entries[i])),
-                  selected: !unselected.contains(i),
-                  onSelected: (_) => onToggle(i),
+                Builder(
+                  builder: (context) {
+                    final selected = !unselected.contains(i);
+                    return FilterChip(
+                      label: Text(_label(entries[i])),
+                      selected: selected,
+                      onSelected: (_) => onToggle(i),
+                      selectedColor: colors.primarySoft,
+                      backgroundColor: colors.surface,
+                      showCheckmark: true,
+                      checkmarkColor: colors.onPrimarySoft,
+                      side: BorderSide(
+                        color: selected ? Colors.transparent : colors.line,
+                      ),
+                      labelStyle: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? colors.onPrimarySoft
+                            : colors.inkSecondary,
+                        decoration: selected
+                            ? null
+                            : TextDecoration.lineThrough,
+                        decorationColor: colors.inkSecondary,
+                      ),
+                    );
+                  },
                 ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Tippe auf einen Artikel, um ihn abzuwählen.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.inkSecondary,
+            ),
           ),
           const SizedBox(height: 8),
           Row(
@@ -791,7 +851,7 @@ class _SpokenPreview extends StatelessWidget {
                 child: FilledButton(
                   onPressed: onAdd,
                   child: Text(
-                    'Hinzufügen',
+                    'Hinzufügen ($count)',
                     semanticsLabel: count == 1
                         ? '1 Artikel hinzufügen'
                         : '$count Artikel hinzufügen',
@@ -830,11 +890,26 @@ class _ShoppingRow extends StatelessWidget {
     final colors = FoodLogColors.of(context);
     final theme = Theme.of(context);
     final quantity = Quantities.formatStored(item.quantity, item.unit);
+    final spoken = Quantities.spokenStored(item.quantity, item.unit);
     final done = item.completed;
+    // Bei großer Schrift steht die Menge unter dem Namen.
+    final stacked = useStackedLayout(context);
+    final quantityText = Text(
+      quantity,
+      style: theme.textTheme.labelMedium?.copyWith(color: colors.inkSecondary),
+    );
+    final name = Text(
+      item.name,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        color: done ? colors.inkSecondary : colors.ink,
+        decoration: done ? TextDecoration.lineThrough : null,
+        decorationColor: colors.inkSecondary,
+      ),
+    );
 
     return Semantics(
       checked: done,
-      label: quantity.isEmpty ? item.name : '${item.name}, $quantity',
+      label: spoken.isEmpty ? item.name : '${item.name}, $spoken',
       onTapHint: done ? 'Wieder offen' : 'Abhaken',
       customSemanticsActions: actions,
       excludeSemantics: true,
@@ -860,23 +935,20 @@ class _ShoppingRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    item.name,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: done ? colors.inkSecondary : colors.ink,
-                      decoration: done ? TextDecoration.lineThrough : null,
-                      decorationColor: colors.inkSecondary,
-                    ),
-                  ),
+                  child: stacked && quantity.isNotEmpty
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            name,
+                            const SizedBox(height: 2),
+                            quantityText,
+                          ],
+                        )
+                      : name,
                 ),
-                if (quantity.isNotEmpty) ...[
+                if (!stacked && quantity.isNotEmpty) ...[
                   const SizedBox(width: 8),
-                  Text(
-                    quantity,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.inkSecondary,
-                    ),
-                  ),
+                  quantityText,
                 ],
               ],
             ),

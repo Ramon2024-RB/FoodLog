@@ -242,6 +242,7 @@ class _MealPlannerPageState extends State<MealPlannerPage> with DataPage {
         trailing: isToday ? const TodayBadge() : null,
       ),
       SurfaceGroup(
+        dividerIndent: 72,
         children: [for (final slot in MealSlot.values) _slot(day, slot)],
       ),
     ];

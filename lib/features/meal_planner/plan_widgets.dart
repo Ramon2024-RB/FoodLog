@@ -58,6 +58,8 @@ class PlanSlotRow extends StatelessWidget {
 
     if (entry == null) {
       return GroupRow(
+        // Gleiche Einrückung wie belegte Plätze mit Bild.
+        leading: const SizedBox(width: 44),
         overline: emptyText == null ? null : slot.label,
         title: emptyText ?? slot.label,
         titleStyle: theme.textTheme.titleMedium?.copyWith(
@@ -75,6 +77,11 @@ class PlanSlotRow extends StatelessWidget {
     }
 
     final isRecipe = entry.recipeId != null && recipeAvailable;
+    // Freitext: „Gekocht“ steht direkt in der Zeile; bei großer Schrift
+    // darunter als Tonal-Button in der Aktionszeile.
+    final stacked = useStackedLayout(context);
+    final inlineCooked =
+        !isRecipe && !entry.cooked && onCooked != null && !stacked;
     final Widget leading = entry.cooked
         ? SizedBox(
             width: 44,
@@ -94,6 +101,13 @@ class PlanSlotRow extends StatelessWidget {
         fontStyle: isRecipe ? null : FontStyle.italic,
       ),
       value: isRecipe ? '${entry.servings} Port.' : null,
+      showChevron: isRecipe,
+      trailing: inlineCooked
+          ? TextButton(
+              onPressed: onCooked,
+              child: Text('Gekocht', semanticsLabel: '${entry.title} gekocht'),
+            )
+          : null,
       onTap: onTap,
       onLongPress: onLongPress,
       customSemanticsActions: actions,
@@ -104,7 +118,10 @@ class PlanSlotRow extends StatelessWidget {
         if (entry.cooked) 'gekocht',
       ].join(', '),
     );
-    final showActions = !entry.cooked && (onCook != null || onCooked != null);
+    final showActions =
+        !entry.cooked &&
+        !inlineCooked &&
+        ((isRecipe && onCook != null) || onCooked != null);
     if (!showActions) return row;
 
     return Column(
@@ -132,10 +149,20 @@ class PlanSlotRow extends StatelessWidget {
                     semanticsLabel: 'Kochmodus für ${entry.title} starten',
                   ),
                 ),
-              if (onCooked != null)
+              if (onCooked != null && isRecipe)
                 TextButton(
                   onPressed: onCooked,
                   child: Text(
+                    'Gekocht',
+                    semanticsLabel: '${entry.title} gekocht',
+                  ),
+                )
+              else if (onCooked != null)
+                FilledButton.icon(
+                  style: tonalButtonStyle(context),
+                  onPressed: onCooked,
+                  icon: const Icon(Icons.check_rounded),
+                  label: Text(
                     'Gekocht',
                     semanticsLabel: '${entry.title} gekocht',
                   ),

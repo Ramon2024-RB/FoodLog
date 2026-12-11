@@ -84,7 +84,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
       case _MenuAction.plan:
         await addRecipeToPlan(context, stores, recipe);
       case _MenuAction.folder:
-        await moveRecipeToFolder(context, stores, recipe);
+        await chooseRecipeFolders(context, stores, recipe);
       case _MenuAction.cooked:
         await markCooked(
           context,
@@ -156,7 +156,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
           Icons.calendar_month_rounded,
           'Zum Plan hinzufügen',
         ),
-        item(_MenuAction.folder, Icons.folder_rounded, 'In Ordner verschieben'),
+        item(_MenuAction.folder, Icons.folder_rounded, 'Ordner …'),
         item(_MenuAction.cooked, Icons.check_circle_rounded, 'Gekocht'),
         const PopupMenuDivider(),
         item(
@@ -194,7 +194,15 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
     return Stack(
       children: [
         ListView(
-          padding: EdgeInsets.only(bottom: bottomInset + 104),
+          // Platz für den schwebenden Button: Schrifthöhe des Labels plus
+          // Innenabstand und Abstand zum unteren Rand.
+          padding: EdgeInsets.only(
+            bottom:
+                bottomInset +
+                MediaQuery.textScalerOf(context).scale(17) * 1.2 +
+                32 +
+                40,
+          ),
           children: _content(recipe, servings),
         ),
         Positioned(
@@ -239,7 +247,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
     final theme = Theme.of(context);
     final colors = FoodLogColors.of(context);
     final cover = _photos.where((photo) => photo.isCover).firstOrNull;
-    final folder = RecipeSearch.folderName(recipe, _folders);
+    final folder = RecipeSearch.folderNames(recipe, _folders);
     final match = IngredientMatcher.match(recipe, _pantry, servings);
     final base = _baseYield(recipe);
 
@@ -367,8 +375,14 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
     }
     final base = _baseYield(recipe);
     var index = 0;
+    final link = match.missing > 0
+        ? GroupLinkRow(
+            label: 'Fehlendes auf die Einkaufsliste',
+            onTap: () => addMissingToShopping(context, stores, match),
+          )
+        : null;
     return [
-      for (final group in groups) ...[
+      for (final (groupIndex, group) in groups.indexed) ...[
         GroupSectionTitle(title: group.title ?? 'Zutaten'),
         SurfaceGroup(
           dividerIndent: 16,
@@ -380,14 +394,11 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
                     ? match.ingredients[index++].state
                     : null,
               ),
+            // Die Link-Zeile schließt die letzte Zutatengruppe ab.
+            if (groupIndex == groups.length - 1) ?link,
           ],
         ),
       ],
-      if (match.missing > 0)
-        GroupLinkRow(
-          label: 'Fehlendes auf die Einkaufsliste',
-          onTap: () => addMissingToShopping(context, stores, match),
-        ),
     ];
   }
 
@@ -475,7 +486,9 @@ class _IngredientRow extends StatelessWidget {
                         )
                       : LayoutBuilder(
                           builder: (context, constraints) => Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            // Menge und Name stehen auf einer Grundlinie.
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
                             children: [
                               SizedBox(
                                 width: constraints.maxWidth * 0.3,
