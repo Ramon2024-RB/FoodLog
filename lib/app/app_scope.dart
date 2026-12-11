@@ -22,6 +22,10 @@ class AppController {
   /// Aktiver Tab.
   final ValueNotifier<AppTab> tab = ValueNotifier(AppTab.today);
 
+  /// `true`, sobald im Kochmodus auf ausgeschaltete Mitteilungen
+  /// hingewiesen wurde (einmal je App-Start).
+  bool timerAlertsHintShown = false;
+
   /// Wird erhöht, wenn alle Seiten neu aufgebaut werden müssen.
   final ValueNotifier<int> generation = ValueNotifier(0);
 

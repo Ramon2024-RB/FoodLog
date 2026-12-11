@@ -110,7 +110,9 @@ class _CookingModePageState extends State<CookingModePage> {
   }
 
   Future<void> _requestExit() async {
-    if (_page == 0 || _steps.isEmpty) {
+    // Mit laufendem Timer wird immer gefragt, auch auf dem ersten Schritt.
+    final timerActive = _timers.hasActiveTimers;
+    if (!timerActive && (_page == 0 || _steps.isEmpty)) {
       Navigator.of(context).pop();
       return;
     }
@@ -118,6 +120,12 @@ class _CookingModePageState extends State<CookingModePage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Kochmodus beenden?'),
+        content: Text(
+          timerActive
+              ? 'Ein Timer läuft noch. Du kannst das Rezept jederzeit wieder '
+                    'öffnen.'
+              : 'Du kannst das Rezept jederzeit wieder öffnen.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, _ExitChoice.quit),
@@ -178,6 +186,27 @@ class _CookingModePageState extends State<CookingModePage> {
   Future<void> _startTimer(int step, DetectedTimer detected) async {
     HapticFeedback.selectionClick();
     await _timers.start(step, detected.duration);
+    if (_timers.alertsAllowed || !mounted) return;
+    // Der Hinweis erscheint nur einmal je App-Start.
+    final controller = AppScope.of(context);
+    if (controller.timerAlertsHintShown) return;
+    controller.timerAlertsHintShown = true;
+    final alerts = controller.timerAlerts;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Mitteilungen sind aus – bei gesperrtem Bildschirm kommt kein '
+            'Alarm.',
+          ),
+          duration: const Duration(seconds: 6),
+          action: SnackBarAction(
+            label: 'Einstellungen',
+            onPressed: alerts.openSystemSettings,
+          ),
+        ),
+      );
   }
 
   Future<void> _timerActions(CookingTimer timer) async {
@@ -301,7 +330,16 @@ class _CookingModePageState extends State<CookingModePage> {
                       : PageView.builder(
                           controller: _pages,
                           itemCount: steps.length,
-                          onPageChanged: (page) => setState(() => _page = page),
+                          onPageChanged: (page) {
+                            setState(() => _page = page);
+                            // VoiceOver liest beim Blättern den neuen Schritt.
+                            SemanticsService.sendAnnouncement(
+                              View.of(context),
+                              'Schritt ${page + 1} von ${steps.length}. '
+                              '${steps[page]}',
+                              Directionality.of(context),
+                            );
+                          },
                           itemBuilder: (context, index) =>
                               _stepPage(index, steps[index]),
                         ),

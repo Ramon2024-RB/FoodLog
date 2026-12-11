@@ -12,7 +12,11 @@ import 'package:material_ui/material_ui.dart';
 /// Mitteilungen ohne Plattform: merkt sich nur die Aufrufe.
 class FakeTimerAlerts implements TimerAlerts {
   AlertPermission state = AlertPermission.notAsked;
+
+  /// Antwort auf die Frage nach der Erlaubnis.
+  bool allow = true;
   int prepareCalls = 0;
+  int settingsOpened = 0;
   final List<int> scheduled = [];
   final List<int> cancelled = [];
 
@@ -22,8 +26,8 @@ class FakeTimerAlerts implements TimerAlerts {
   @override
   Future<bool> prepare() async {
     prepareCalls++;
-    state = AlertPermission.allowed;
-    return true;
+    state = allow ? AlertPermission.allowed : AlertPermission.denied;
+    return allow;
   }
 
   @override
@@ -38,7 +42,7 @@ class FakeTimerAlerts implements TimerAlerts {
   Future<void> cancel(int id) async => cancelled.add(id);
 
   @override
-  Future<void> openSystemSettings() async {}
+  Future<void> openSystemSettings() async => settingsOpened++;
 }
 
 /// Spracheingabe ohne Plattform: Text und Ende werden im Test ausgelöst.

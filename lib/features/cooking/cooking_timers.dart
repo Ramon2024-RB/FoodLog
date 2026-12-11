@@ -66,6 +66,13 @@ class CookingTimers extends ChangeNotifier {
 
   List<CookingTimer> get timers => List.unmodifiable(_timers);
 
+  /// `true`, solange ein Timer läuft oder pausiert ist.
+  bool get hasActiveTimers => _timers.any((timer) => !timer.finished);
+
+  /// `false`, wenn Mitteilungen beim ersten Timer abgelehnt wurden oder aus
+  /// sind; dann gibt es bei gesperrtem Bildschirm keinen Alarm.
+  bool get alertsAllowed => !_permissionChecked || _alertsAllowed;
+
   DateTime get now => _clock();
 
   Duration remaining(CookingTimer timer) => timer.remainingAt(now);

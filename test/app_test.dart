@@ -203,11 +203,66 @@ void main() {
     await tester.tap(find.text('Fertig'));
     await AppHarness.settle(tester);
     expect(find.text('Kochmodus beenden?'), findsOneWidget);
+    expect(find.textContaining('Ein Timer läuft noch.'), findsOneWidget);
     await tester.tap(find.text('Beenden'));
     await AppHarness.settle(tester);
     expect(find.byType(CookingModePage), findsNothing);
     // Beim Verlassen werden laufende Timer und Mitteilungen beendet.
     expect(harness.alerts.cancelled, isNotEmpty);
+  });
+
+  testWidgets('Kochmodus fragt bei laufendem Timer auch auf Schritt 1', (
+    tester,
+  ) async {
+    harness = AppHarness.create();
+    harness.alerts.allow = false;
+    await tester.runAsync(() => _seed(harness));
+    await harness.pump(tester);
+
+    await tester.tap(find.text('Kochmodus starten'));
+    await AppHarness.settle(tester);
+
+    // Ohne Timer schließt „Fertig“ auf Schritt 1 sofort – hier läuft einer.
+    await tester.tap(find.text('Timer 10:00'));
+    await AppHarness.settle(tester);
+    expect(
+      find.text(
+        'Mitteilungen sind aus – bei gesperrtem Bildschirm kommt kein Alarm.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Einstellungen'));
+    await AppHarness.settle(tester);
+    expect(harness.alerts.settingsOpened, 1);
+
+    await tester.tap(find.text('Fertig'));
+    await AppHarness.settle(tester);
+    expect(find.text('Kochmodus beenden?'), findsOneWidget);
+    expect(
+      find.text(
+        'Ein Timer läuft noch. Du kannst das Rezept jederzeit wieder öffnen.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Weiter kochen'));
+    await AppHarness.settle(tester);
+    expect(find.byType(CookingModePage), findsOneWidget);
+
+    // Zurückwischen fragt ebenfalls.
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).last);
+    navigator.maybePop();
+    await AppHarness.settle(tester);
+    expect(find.text('Kochmodus beenden?'), findsOneWidget);
+    await tester.tap(find.text('Beenden'));
+    await AppHarness.settle(tester);
+    expect(find.byType(CookingModePage), findsNothing);
+
+    // Der Hinweis erscheint nur einmal.
+    await tester.tap(find.text('Kochmodus starten'));
+    await AppHarness.settle(tester);
+    await tester.tap(find.text('Timer 10:00'));
+    await AppHarness.settle(tester);
+    expect(find.textContaining('Mitteilungen sind aus'), findsNothing);
   });
 
   testWidgets('Dunkle Darstellung und große Schrift ohne Fehler', (
