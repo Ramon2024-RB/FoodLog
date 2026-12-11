@@ -79,8 +79,12 @@ class AppSettings extends ChangeNotifier {
         _apply(json, includeDevice: true);
         notifyListeners();
       }
-    } on FormatException catch (error) {
+    } on Object catch (error) {
+      // Unlesbare oder unerwartete Einstellungen dürfen den Start nicht
+      // verhindern: FoodLog startet dann mit den Standardwerten.
       debugPrint('FoodLog: Einstellungen nicht lesbar – $error');
+      _apply(const {}, includeDevice: true);
+      notifyListeners();
     }
   }
 
