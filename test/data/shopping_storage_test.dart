@@ -208,6 +208,45 @@ void main() {
       expect(salt.staple, isTrue);
     });
 
+    test('Auffüllen des Grundvorrats setzt das alte MHD zurück', () {
+      pantry.save(
+        pantryItem(
+          'Mehl',
+          100,
+          'g',
+          staple: true,
+          dateKind: DateKind.bestBefore,
+          date: DateTime(2026, 1, 1),
+        ),
+      );
+      storage.add(name: 'Mehl', quantity: 1, unit: 'kg');
+      check('Mehl');
+      storage.transferCompletedToPantry();
+      final flour = pantry.getItems().single;
+      expect(flour.quantity, 1100);
+      expect(flour.expiryDate, isNull);
+    });
+
+    test('Auffüllen mit abgefragtem Datum übernimmt das neue Datum', () {
+      pantry.save(
+        pantryItem(
+          'Joghurt',
+          1,
+          'Stück',
+          staple: true,
+          dateKind: DateKind.useBy,
+          date: DateTime(2026, 1, 1),
+        ),
+      );
+      storage.add(name: 'Joghurt', quantity: 2, unit: 'Stück');
+      check('Joghurt');
+      final item = storage.getItems().single;
+      storage.transferCompletedToPantry(
+        dates: {item.id: PurchaseDate(DateKind.useBy, DateTime(2026, 12, 20))},
+      );
+      expect(pantry.getItems().single.expiryDate, DateTime(2026, 12, 20));
+    });
+
     test('gleiche Ware mit Datum bleibt ein eigener Eintrag', () {
       pantry.save(
         pantryItem(

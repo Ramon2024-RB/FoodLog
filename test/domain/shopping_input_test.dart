@@ -114,5 +114,53 @@ void main() {
         (name: 'Zwiebeln', quantity: 3, unit: 'Stück'),
       ]);
     });
+
+    test(
+      'gesprochene Mengen: halb, Pfund, Dutzend, Spanne mit Zahlwörtern',
+      () {
+        expect(ShoppingInput.parseSpoken('ein halbes Kilo Mehl'), [
+          (name: 'Mehl', quantity: 0.5, unit: 'kg'),
+        ]);
+        expect(ShoppingInput.parseSpoken('einen halben Liter Milch'), [
+          (name: 'Milch', quantity: 0.5, unit: 'l'),
+        ]);
+        expect(ShoppingInput.parseSpoken('ein Pfund Hackfleisch'), [
+          (name: 'Hackfleisch', quantity: 500, unit: 'g'),
+        ]);
+        expect(ShoppingInput.parseSpoken('ein Dutzend Eier'), [
+          (name: 'Eier', quantity: 12, unit: 'Stück'),
+        ]);
+        expect(ShoppingInput.parseSpoken('zwei bis drei Zwiebeln'), [
+          (name: 'Zwiebeln', quantity: 3, unit: 'Stück'),
+        ]);
+      },
+    );
+
+    test('Spanne ab 0, Tausenderpunkt und Obergrenze wie in Swift', () {
+      expect(ShoppingInput.parseSpoken('0-2 Eier'), [
+        (name: 'Eier', quantity: 2, unit: 'Stück'),
+      ]);
+      expect(ShoppingInput.parseSpoken('1.000 g Mehl'), [
+        (name: 'Mehl', quantity: 1000, unit: 'g'),
+      ]);
+      expect(ShoppingInput.parseSpoken('1.5 kg Mehl'), [
+        (name: 'Mehl', quantity: 1.5, unit: 'kg'),
+      ]);
+      expect(ShoppingInput.parseSpoken('200000 g Mehl'), [
+        (name: '200000 g Mehl', quantity: 0, unit: 'Stück'),
+      ]);
+    });
+
+    test('Zeilenumbrüche mit \\r und zerlegte Umlaute', () {
+      expect(ShoppingInput.split('Milch\r\nButter\rKäse'), [
+        'Milch',
+        'Butter',
+        'Käse',
+      ]);
+      // „fünf“ mit zerlegtem „ü“ (u + U+0308)
+      expect(ShoppingInput.parseSpoken('fu\u0308nf A\u0308pfel'), [
+        (name: 'Äpfel', quantity: 5, unit: 'Stück'),
+      ]);
+    });
   });
 }

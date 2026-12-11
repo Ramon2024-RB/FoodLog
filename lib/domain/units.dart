@@ -125,22 +125,118 @@ abstract final class Units {
   /// Vereinfacht Text für Vergleiche: Kleinschreibung, Umlaute ausgeschrieben,
   /// Akzente entfernt („Crème fraîche“ → „creme fraiche“), Satzzeichen
   /// entfernt.
-  static String simplify(String text) => text
-      .trim()
-      .toLowerCase()
-      .replaceAll('ä', 'ae')
-      .replaceAll('ö', 'oe')
-      .replaceAll('ü', 'ue')
-      .replaceAll('ß', 'ss')
-      .replaceAll(RegExp('[éèêë]'), 'e')
-      .replaceAll(RegExp('[áàâ]'), 'a')
-      .replaceAll(RegExp('[íìîï]'), 'i')
-      .replaceAll(RegExp('[óòô]'), 'o')
-      .replaceAll(RegExp('[úùû]'), 'u')
-      .replaceAll('ç', 'c')
-      .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+  static String simplify(String text) =>
+      composeAccents(text)
+          .trim()
+          .toLowerCase()
+          .replaceAll('ä', 'ae')
+          .replaceAll('ö', 'oe')
+          .replaceAll('ü', 'ue')
+          .replaceAll('ß', 'ss')
+          .replaceAll(RegExp('[éèêë]'), 'e')
+          .replaceAll(RegExp('[áàâ]'), 'a')
+          .replaceAll(RegExp('[íìîï]'), 'i')
+          .replaceAll(RegExp('[óòô]'), 'o')
+          .replaceAll(RegExp('[úùû]'), 'u')
+          .replaceAll('ç', 'c')
+          .replaceAll(RegExp(r'[^a-z0-9 ]'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+
+  // Zerlegte Buchstaben (Grundbuchstabe + Akzent, wie sie z. B. aus der
+  // Spracheingabe oder von macOS kommen können) und ihre zusammengesetzte
+  // Form (Unicode-Normalform C).
+  static const Map<String, String> _composed = {
+    'a\u0300': 'à',
+    'a\u0301': 'á',
+    'a\u0302': 'â',
+    'a\u0308': 'ä',
+    'a\u0303': 'ã',
+    'e\u0300': 'è',
+    'e\u0301': 'é',
+    'e\u0302': 'ê',
+    'e\u0308': 'ë',
+    'e\u0327': 'ȩ',
+    'e\u0303': 'ẽ',
+    'i\u0300': 'ì',
+    'i\u0301': 'í',
+    'i\u0302': 'î',
+    'i\u0308': 'ï',
+    'i\u0303': 'ĩ',
+    'o\u0300': 'ò',
+    'o\u0301': 'ó',
+    'o\u0302': 'ô',
+    'o\u0308': 'ö',
+    'o\u0303': 'õ',
+    'u\u0300': 'ù',
+    'u\u0301': 'ú',
+    'u\u0302': 'û',
+    'u\u0308': 'ü',
+    'u\u0303': 'ũ',
+    'A\u0300': 'À',
+    'A\u0301': 'Á',
+    'A\u0302': 'Â',
+    'A\u0308': 'Ä',
+    'A\u0303': 'Ã',
+    'E\u0300': 'È',
+    'E\u0301': 'É',
+    'E\u0302': 'Ê',
+    'E\u0308': 'Ë',
+    'E\u0327': 'Ȩ',
+    'E\u0303': 'Ẽ',
+    'I\u0300': 'Ì',
+    'I\u0301': 'Í',
+    'I\u0302': 'Î',
+    'I\u0308': 'Ï',
+    'I\u0303': 'Ĩ',
+    'O\u0300': 'Ò',
+    'O\u0301': 'Ó',
+    'O\u0302': 'Ô',
+    'O\u0308': 'Ö',
+    'O\u0303': 'Õ',
+    'U\u0300': 'Ù',
+    'U\u0301': 'Ú',
+    'U\u0302': 'Û',
+    'U\u0308': 'Ü',
+    'U\u0303': 'Ũ',
+    'c\u0301': 'ć',
+    'c\u0302': 'ĉ',
+    'c\u0327': 'ç',
+    'C\u0301': 'Ć',
+    'C\u0302': 'Ĉ',
+    'C\u0327': 'Ç',
+    'n\u0300': 'ǹ',
+    'n\u0301': 'ń',
+    'n\u0327': 'ņ',
+    'n\u0303': 'ñ',
+    'N\u0300': 'Ǹ',
+    'N\u0301': 'Ń',
+    'N\u0327': 'Ņ',
+    'N\u0303': 'Ñ',
+    'y\u0300': 'ỳ',
+    'y\u0301': 'ý',
+    'y\u0302': 'ŷ',
+    'y\u0308': 'ÿ',
+    'y\u0303': 'ỹ',
+    'Y\u0300': 'Ỳ',
+    'Y\u0301': 'Ý',
+    'Y\u0302': 'Ŷ',
+    'Y\u0308': 'Ÿ',
+    'Y\u0303': 'Ỹ',
+  };
+
+  static final RegExp _decomposed = RegExp(
+    '[A-Za-z][\\u0300\\u0301\\u0302\\u0303\\u0308\\u0327]',
+  );
+
+  /// Setzt zerlegte Buchstaben mit Akzent zusammen (Normalform C für alle
+  /// im Deutschen und Französischen üblichen Zeichen), damit „ü“ immer
+  /// gleich verglichen wird. Entspricht in Swift
+  /// `precomposedStringWithCanonicalMapping`.
+  static String composeAccents(String text) => text.replaceAllMapped(
+    _decomposed,
+    (match) => _composed[match[0]!] ?? match[0]!,
+  );
 
   /// Liefert die kanonische Schreibweise oder `null`, wenn der Text keine
   /// bekannte Einheit ist.

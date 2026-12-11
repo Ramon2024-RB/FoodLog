@@ -89,6 +89,44 @@ final class ShoppingTextTests: XCTestCase {
     )
   }
 
+  func testSpokenAmounts() {
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("ein halbes Kilo Mehl"),
+      [ShoppingEntry(name: "Mehl", quantity: 0.5, unit: "kg")])
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("einen halben Liter Milch"),
+      [ShoppingEntry(name: "Milch", quantity: 0.5, unit: "l")])
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("ein Pfund Hackfleisch"),
+      [ShoppingEntry(name: "Hackfleisch", quantity: 500, unit: "g")])
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("ein Dutzend Eier"),
+      [ShoppingEntry(name: "Eier", quantity: 12, unit: "Stück")])
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("zwei bis drei Zwiebeln"),
+      [ShoppingEntry(name: "Zwiebeln", quantity: 3, unit: "Stück")])
+  }
+
+  func testZeroRangeThousandsAndLimit() {
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("0-2 Eier"), [ShoppingEntry(name: "Eier", quantity: 2, unit: "Stück")])
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("1.000 g Mehl"),
+      [ShoppingEntry(name: "Mehl", quantity: 1000, unit: "g")])
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("1.5 kg Mehl"), [ShoppingEntry(name: "Mehl", quantity: 1.5, unit: "kg")])
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("200000 g Mehl"),
+      [ShoppingEntry(name: "200000 g Mehl", quantity: 0, unit: "Stück")])
+  }
+
+  func testCarriageReturnsAndDecomposedUmlauts() {
+    XCTAssertEqual(ShoppingText.split("Milch\r\nButter\rKäse"), ["Milch", "Butter", "Käse"])
+    XCTAssertEqual(
+      ShoppingText.parseSpoken("fu\u{0308}nf A\u{0308}pfel"),
+      [ShoppingEntry(name: "Äpfel", quantity: 5, unit: "Stück")])
+  }
+
   func testTypedLines() {
     XCTAssertEqual(ShoppingText.parse("2 l Milch"), ShoppingEntry(name: "Milch", quantity: 2, unit: "l"))
     XCTAssertEqual(

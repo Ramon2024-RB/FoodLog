@@ -65,6 +65,16 @@ class IngredientLine {
 }
 
 abstract final class Quantities {
+  /// Größte erlaubte Menge je Einheit. Größere Zahlen gelten nicht als
+  /// Mengenangabe; Formulare melden sie als Fehler.
+  static const double maxQuantity = 100000;
+
+  /// `true`, wenn [value] als Menge gespeichert werden kann.
+  static bool isValidQuantity(double value) =>
+      value.isFinite && value >= 0 && value <= maxQuantity;
+
+  /// Fehlertext für Formulare bei zu großen Mengen.
+  static const String tooLargeMessage = 'Bitte höchstens 100.000 eingeben';
   static final RegExp _toTaste = RegExp(
     r'nach\s+geschmack|nach\s+belieben',
     caseSensitive: false,
@@ -95,23 +105,35 @@ abstract final class Quantities {
   };
 
   // Eine einzelne Zahl: gemischter Bruch („1 1/2", „1½"), Bruch („1/2",
-  // auch mit Bruchstrich ⁄), Unicode-Bruch („½") oder Dezimalzahl („1,5").
+  // auch mit Bruchstrich ⁄), Unicode-Bruch („½"), Zahl mit Tausenderpunkt
+  // („1.000", „1.000,5") oder Dezimalzahl („1,5", „1.5"). Ein Punkt gilt
+  // nur als Tausendertrenner, wenn genau drei Ziffern folgen.
   static const String _fractionChars = '½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅐⅛⅜⅝⅞⅑⅒';
   static const String _number =
       '(?:\\d+\\s+\\d+\\s*[/⁄]\\s*\\d+'
       '|\\d+\\s*[$_fractionChars]'
       '|\\d+\\s*[/⁄]\\s*\\d+'
       '|[$_fractionChars]'
+      '|\\d{1,3}(?:\\.\\d{3})+(?![\\d.])(?:,\\d+)?'
       '|\\d+(?:[.,]\\d+)?)';
 
   static final RegExp _leadingAmount = RegExp(
     '^($_number(?:\\s*[-–—]\\s*$_number)?)',
   );
 
-  /// Wandelt eine einzelne Mengenangabe in eine Zahl um.
+  /// Wandelt eine einzelne Mengenangabe in eine Zahl um. Unendliche oder
+  /// nicht darstellbare Werte ergeben `null`.
   static double? parseNumber(String input) {
-    final text = input.trim();
+    final value = _parseNumber(input.trim());
+    return value != null && value.isFinite ? value : null;
+  }
+
+  static double? _parseNumber(String text) {
     if (text.isEmpty) return null;
+
+    if (RegExp(r'^\d{1,3}(?:\.\d{3})+(?:,\d+)?$').hasMatch(text)) {
+      return double.tryParse(text.replaceAll('.', '').replaceAll(',', '.'));
+    }
 
     final mixed = RegExp(r'^(\d+)\s+(\d+)\s*[/⁄]\s*(\d+)$').firstMatch(text);
     if (mixed != null) {
@@ -158,7 +180,12 @@ abstract final class Quantities {
     final clean = text.trim();
     final match = _leadingAmount.firstMatch(clean);
     final amount = match == null ? null : parseAmount(match.group(1)!);
-    if (match == null || amount == null || amount.value <= 0) {
+    // „0-2“ zählt wie jede Spanne mit der größeren Menge; Mengen über der
+    // Obergrenze sind keine Mengenangabe.
+    if (match == null ||
+        amount == null ||
+        amount.maximum <= 0 ||
+        amount.maximum > maxQuantity) {
       return IngredientLine(
         original: clean,
         amount: null,
@@ -196,9 +223,10 @@ abstract final class Quantities {
 
   /// Zahl für die Anzeige: höchstens zwei Nachkommastellen, deutsches Komma.
   static String formatNumber(double value) {
-    final rounded = (value * 100).round() / 100;
+    if (!value.isFinite) return '–';
+    final rounded = (value * 100).roundToDouble() / 100;
     if (rounded == rounded.roundToDouble()) {
-      return rounded.round().toString();
+      return rounded.toStringAsFixed(0);
     }
     return rounded
         .toStringAsFixed(2)
@@ -207,9 +235,14 @@ abstract final class Quantities {
   }
 
   /// Rundet auf ein Vielfaches von [step]; positive Mengen werden nie zu 0.
-  static double _roundTo(double value, double step) {
-    final rounded = (value / step).round() * step;
-    return rounded <= 0 && value > 0 ? step : rounded;
+  /// Mit [keepSmall] bleibt die genaue Menge stehen, wenn der kleinste
+  /// Schritt mehr als das Doppelte wäre (0,1 TL statt ¼ TL). Bei Stück
+  /// bleibt es beim halben Stück als kleinster Menge.
+  static double _roundTo(double value, double step, {bool keepSmall = true}) {
+    if (!value.isFinite) return value;
+    final rounded = (value / step).roundToDouble() * step;
+    if (rounded > 0 || value <= 0) return rounded;
+    return !keepSmall || step <= value * 2 ? step : value;
   }
 
   /// Rundet eine skalierte Menge küchentauglich und wählt die passende
@@ -218,12 +251,18 @@ abstract final class Quantities {
     double value,
     String? unit,
   ) {
-    if (unit == null) return (value: _roundTo(value, 0.5), unit: null);
+    if (unit == null) {
+      return (value: _roundTo(value, 0.5, keepSmall: false), unit: null);
+    }
     switch (Units.kindOf(unit)) {
       case UnitKind.mass:
       case UnitKind.volume:
         final base = Units.toBase(value, unit)!;
         final isMass = base.unit == Units.gram;
+        // Sehr kleine Gewichte bleiben in Milligramm (3 mg × 2 = 6 mg).
+        if (isMass && base.value < 0.5) {
+          return (value: _roundTo(base.value * 1000, 1), unit: 'mg');
+        }
         if (base.value >= 1000) {
           return (
             value: _roundTo(base.value / 1000, 0.01),
@@ -239,7 +278,7 @@ abstract final class Quantities {
       case UnitKind.spoon:
         return (value: _roundTo(value, value < 1 ? 0.25 : 0.5), unit: unit);
       case UnitKind.count:
-        return (value: _roundTo(value, 0.5), unit: unit);
+        return (value: _roundTo(value, 0.5, keepSmall: false), unit: unit);
       case UnitKind.pinch:
         return (value: value, unit: unit);
     }
@@ -269,7 +308,9 @@ abstract final class Quantities {
   /// Gespeicherte Menge für Listen („1,5 kg“, „3 Stück“); 0 bedeutet „ohne
   /// Mengenangabe“ und ergibt einen leeren Text.
   static String formatStored(double quantity, String unit) =>
-      quantity > 0 ? formatAmount(Amount(quantity), unit) : '';
+      quantity > 0 && quantity.isFinite
+      ? formatAmount(Amount(quantity), unit)
+      : '';
 
   /// Rechnet eine Zutatenzeile von [original] auf [target] Portionen um.
   /// Zeilen ohne Menge, mit Prise/Msp. oder „nach Geschmack" bleiben

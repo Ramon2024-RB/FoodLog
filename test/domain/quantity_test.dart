@@ -148,7 +148,7 @@ void main() {
     test('g und ml ganzzahlig, unter 10 auf 0,5', () {
       expect(Quantities.roundForKitchen(123.4, 'g').value, 123);
       expect(Quantities.roundForKitchen(7.3, 'g').value, 7.5);
-      expect(Quantities.roundForKitchen(0.1, 'ml').value, 0.5);
+      expect(Quantities.roundForKitchen(0.3, 'ml').value, 0.5);
     });
 
     test('kg mit höchstens zwei Nachkommastellen', () {
@@ -167,6 +167,50 @@ void main() {
     test('Löffel unter 1 auf Viertel', () {
       expect(Quantities.roundForKitchen(0.3, 'TL').value, 0.25);
       expect(Quantities.roundForKitchen(1.3, 'EL').value, 1.5);
+    });
+
+    test('kleine Mengen werden nicht auf mehr als das Doppelte erhöht', () {
+      // 0,1 TL würde sonst zu ¼ TL.
+      expect(Quantities.roundForKitchen(0.1, 'TL').value, 0.1);
+      expect(Quantities.roundForKitchen(0.15, 'TL').value, 0.25);
+      expect(Quantities.roundForKitchen(0.1, 'ml').value, 0.1);
+      // Ein halbes Stück bleibt die kleinste Stückmenge.
+      expect(Quantities.roundForKitchen(0.1, 'Stück').value, 0.5);
+    });
+
+    test('Milligramm werden nicht auf 0,5 g aufgerundet', () {
+      expect(Quantities.scaleIngredient('3 mg Safran', 1, 2), '6 mg Safran');
+      final result = Quantities.roundForKitchen(0.2, 'g');
+      expect(result.unit, 'mg');
+      expect(result.value, 200);
+      expect(Quantities.roundForKitchen(0.5, 'g').unit, 'g');
+    });
+  });
+
+  group('Tausenderpunkt und Obergrenze', () {
+    test('Punkt mit genau drei Ziffern trennt Tausender', () {
+      expect(Quantities.parseNumber('1.000'), 1000);
+      expect(Quantities.parseNumber('1.000,5'), 1000.5);
+      expect(Quantities.parseNumber('1.5'), 1.5);
+      expect(Quantities.parseNumber('1.0005'), 1.0005);
+      expect(Quantities.parseLine('1.000 g Mehl').amount!.value, 1000);
+      expect(Quantities.parseLine('1.5 kg Mehl').amount!.value, 1.5);
+    });
+
+    test('riesige Zahlen stürzen nicht ab und gelten nicht als Menge', () {
+      final huge = '9' * 400;
+      expect(Quantities.parseNumber(huge), isNull);
+      expect(Quantities.parseLine('$huge g Mehl').amount, isNull);
+      expect(Quantities.parseLine('200000 g Mehl').amount, isNull);
+      expect(Quantities.formatStored(double.infinity, 'g'), '');
+      expect(Quantities.formatStored(1e300, 'g'), isNotEmpty);
+      expect(Quantities.formatNumber(double.nan), '–');
+      expect(Quantities.isValidQuantity(100000), isTrue);
+      expect(Quantities.isValidQuantity(100001), isFalse);
+    });
+
+    test('Spanne ab 0 zählt mit der größeren Menge', () {
+      expect(Quantities.parseLine('0-2 Eier').amount!.maximum, 2);
     });
   });
 

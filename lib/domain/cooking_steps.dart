@@ -32,6 +32,9 @@ class TextRange {
 }
 
 abstract final class CookingSteps {
+  /// Längster erkannter Timer: 24 Stunden.
+  static const double maxTimerSeconds = 24 * 3600;
+
   static const Map<String, double> _wordNumbers = {
     'ein': 1,
     'eine': 1,
@@ -105,6 +108,8 @@ abstract final class CookingSteps {
       if (extraMinutes != null && !unit.startsWith('m')) {
         seconds += (Quantities.parseNumber(extraMinutes) ?? 0) * 60;
       }
+      // Unsinnig lange Zeiten (z. B. „99999999 Stunden“) sind kein Timer.
+      if (!seconds.isFinite || seconds > maxTimerSeconds) continue;
       found.add(
         DetectedTimer(
           duration: Duration(seconds: seconds.round()),
@@ -135,10 +140,7 @@ abstract final class CookingSteps {
     final seen = <Duration>{};
     return [
       for (final timer in found)
-        if (timer.duration.inSeconds > 0 &&
-            timer.duration <= const Duration(hours: 24) &&
-            seen.add(timer.duration))
-          timer,
+        if (timer.duration.inSeconds > 0 && seen.add(timer.duration)) timer,
     ];
   }
 

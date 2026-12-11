@@ -37,8 +37,7 @@ Future<bool> showPantryEditor(
   );
 }
 
-double? _parseQuantity(String text) =>
-    double.tryParse(text.trim().replaceAll(',', '.'));
+double? _parseQuantity(String text) => Quantities.parseNumber(text);
 
 class _PantryEditorSheet extends StatefulWidget {
   const _PantryEditorSheet({
@@ -104,7 +103,7 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
 
   bool get _quantityValid {
     final value = _quantityValue;
-    if (value == null || !value.isFinite) return false;
+    if (value == null || !Quantities.isValidQuantity(value)) return false;
     // Grundvorrat darf mit 0 („aufgebraucht“) stehen.
     return _staple ? value >= 0 : value > 0;
   }
@@ -241,11 +240,14 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = FoodLogColors.of(context);
-    final quantityError = _quantity.text.trim().isNotEmpty && !_quantityValid
-        ? (_staple
+    final quantity = _quantityValue;
+    final quantityError = _quantity.text.trim().isEmpty || _quantityValid
+        ? null
+        : quantity != null && quantity > Quantities.maxQuantity
+        ? Quantities.tooLargeMessage
+        : (_staple
               ? 'Bitte eine Menge ab 0 eingeben'
-              : 'Bitte eine Menge über 0 eingeben')
-        : null;
+              : 'Bitte eine Menge über 0 eingeben');
 
     return EditorSheet(
       title: widget.existing == null

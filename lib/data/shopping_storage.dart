@@ -472,7 +472,10 @@ class ShoppingStorage {
               dateKind: purchase.kind == DateKind.none
                   ? target.dateKind
                   : purchase.kind,
+              // Neu gekaufte Ware: Das alte Datum gilt nicht mehr. Ohne
+              // abgefragtes Datum wird es entfernt.
               expiryDate: purchase.date,
+              clearExpiryDate: purchase.date == null,
             ),
           );
         } else {

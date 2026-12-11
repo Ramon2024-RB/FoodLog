@@ -26,6 +26,16 @@ import Foundation
 //   "Eins"                          → Eins (ohne Menge)
 //   "milch und 3 äpfel"             → Milch (ohne Menge), Äpfel 3 Stück
 //   "2-3 Zwiebeln"                  → Zwiebeln 3 Stück
+//   "ein halbes Kilo Mehl"          → Mehl 0,5 kg
+//   "einen halben Liter Milch"      → Milch 0,5 l
+//   "ein Pfund Hackfleisch"         → Hackfleisch 500 g
+//   "ein Dutzend Eier"              → Eier 12 Stück
+//   "zwei bis drei Zwiebeln"        → Zwiebeln 3 Stück
+//   "0-2 Eier"                      → Eier 2 Stück
+//   "1.000 g Mehl" / "1.5 kg Mehl"  → Mehl 1000 g / Mehl 1,5 kg
+//   "200000 g Mehl"                 → 200000 g Mehl (über der Obergrenze)
+//   "Milch\r\nButter\rKäse"         → Milch | Butter | Käse
+//   "fünf Äpfel" mit zerlegten Umlauten → Äpfel 5 Stück
 
 /// Ein Artikel für die Einkaufsliste; `quantity` 0 bedeutet „ohne
 /// Mengenangabe“.
@@ -46,7 +56,8 @@ enum ShoppingText {
   /// „sowie“ mit Leerraum davor und danach. Die Prüfung läuft wie der
   /// reguläre Ausdruck der Dart-Seite von links nach rechts.
   static func split(_ text: String) -> [String] {
-    let characters = Array(text)
+    // Normalform C wie Units.composeAccents auf der Dart-Seite.
+    let characters = Array(text.precomposedStringWithCanonicalMapping)
     var parts: [String] = []
     var current = ""
     var index = 0
@@ -57,7 +68,9 @@ enum ShoppingText {
         let digitBefore = index > 0 && isDigit(characters[index - 1])
         let digitAfter = index + 1 < characters.count && isDigit(characters[index + 1])
         next = digitBefore && digitAfter ? nil : index + 1
-      } else if character == ";" || character == "\n" || character == "&" {
+      } else if character == ";" || character == "\n" || character == "\r\n"
+        || character == "\r" || character == "&"
+      {
         next = index + 1
       } else if character.isWhitespace {
         next = wordSeparatorEnd(characters, from: index)
@@ -91,8 +104,11 @@ enum ShoppingText {
   }
 
   /// Zerlegt einen gesprochenen Satz in Artikel mit Menge und Einheit.
+  /// Gesprochene Mengen werden umgerechnet: „ein halbes Kilo Mehl“ →
+  /// 0,5 kg, „ein Pfund Hackfleisch“ → 500 g, „ein Dutzend Eier“ → 12,
+  /// „zwei bis drei Zwiebeln“ → 3 (Spanne zählt mit der größeren Menge).
   static func parseSpoken(_ text: String) -> [ShoppingEntry] {
-    split(text).map { capitalized(parse(withDigits($0))) }
+    split(text).map { capitalized(parse(spokenAmount($0))) }
   }
 
   /// Zerlegt eine Zeile wie „2 l Milch“ in Menge, Einheit und Name. Ohne
@@ -135,12 +151,59 @@ enum ShoppingText {
     "zweieinhalb": "2,5",
   ]
 
-  private static func withDigits(_ item: String) -> String {
-    let words = item.split(whereSeparator: \.isWhitespace).map(String.init)
-    guard words.count >= 2, let number = numberWords[words[0].lowercased()] else {
-      return item
+  // Mengenwörter nach der Zahl: Faktor und Einheit, die sie ersetzen.
+  private static let amountWords: [String: (factor: Double, unit: String?)] = [
+    "pfund": (500, gram), "dutzend": (12, nil),
+  ]
+
+  private static let halfWords: Set<String> = ["halbe", "halben", "halber", "halbes"]
+
+  // Wandelt gesprochene Mengen am Anfang eines Artikels in Ziffern um (wie
+  // ShoppingInput._spokenAmount).
+  private static func spokenAmount(_ item: String) -> String {
+    var words = item.split(whereSeparator: \.isWhitespace).map(String.init)
+    guard words.count >= 2 else { return item }
+    // „ein halbes Kilo“, „einen halben Liter“, „halbe Gurke“
+    let halfAt = numberWords[words[0].lowercased()] == "1" ? 1 : 0
+    if words.count > halfAt + 1, halfWords.contains(words[halfAt].lowercased()) {
+      words = ["0,5"] + words.dropFirst(halfAt + 1)
+    } else if let number = numberWords[words[0].lowercased()] {
+      words = [number] + words.dropFirst()
     }
-    return ([number] + words.dropFirst()).joined(separator: " ")
+    // „zwei bis drei Zwiebeln“ → „2-3 Zwiebeln“
+    if words.count > 3, words[1].lowercased() == "bis" {
+      let upper = numberWords[words[2].lowercased()] ?? words[2]
+      if singleNumber(words[0]) != nil, singleNumber(upper) != nil {
+        words = ["\(words[0])-\(upper)"] + words.dropFirst(3)
+      }
+    }
+    // „1 Pfund Hackfleisch“ → „500 g Hackfleisch“, „1 Dutzend Eier“ → „12 Eier“
+    if words.count > 2, let word = amountWords[words[1].lowercased()],
+      let value = singleNumber(words[0])
+    {
+      words = [formatNumber(value * word.factor)] + (word.unit.map { [$0] } ?? [])
+        + words.dropFirst(2)
+    }
+    return words.joined(separator: " ")
+  }
+
+  // Ein Wort, das genau eine Zahl ist (wie Quantities.parseNumber).
+  private static func singleNumber(_ word: String) -> Double? {
+    let characters = Array(word)
+    guard let result = number(in: characters, from: 0), result.end == characters.count,
+      let value = result.value, value.isFinite
+    else { return nil }
+    return value
+  }
+
+  // Zahl mit höchstens zwei Nachkommastellen und deutschem Komma (wie
+  // Quantities.formatNumber).
+  private static func formatNumber(_ value: Double) -> String {
+    let rounded = (value * 100).rounded() / 100
+    if rounded == rounded.rounded() { return String(format: "%.0f", rounded) }
+    var text = String(format: "%.2f", rounded)
+    while text.hasSuffix("0") { text.removeLast() }
+    return text.replacingOccurrences(of: ".", with: ",")
   }
 
   private static func capitalized(_ entry: ShoppingEntry) -> ShoppingEntry {
@@ -168,6 +231,8 @@ enum ShoppingText {
     "⅛": 1.0 / 8, "⅜": 3.0 / 8, "⅝": 5.0 / 8, "⅞": 7.0 / 8, "⅑": 1.0 / 9, "⅒": 1.0 / 10,
   ]
 
+  static let maxQuantity = 100_000.0
+
   private static let dashes: Set<Character> = ["-", "–", "—"]
   private static let slashes: Set<Character> = ["/", "⁄"]
 
@@ -191,7 +256,9 @@ enum ShoppingText {
         end = second.end
       }
     }
-    guard let amount, amount > 0 else { return nil }
+    // Mengen über der Obergrenze (wie Quantities.maxQuantity) sind keine
+    // Mengenangabe.
+    guard let amount, amount > 0, amount <= maxQuantity else { return nil }
     let rest = trim(String(characters[end...]))
     let words = rest.split(maxSplits: 1, whereSeparator: \.isWhitespace).map(String.init)
     if let word = words.first, let unit = normalizeUnit(word), words.count == 2 {
@@ -234,6 +301,12 @@ enum ShoppingText {
     {
       return (ratio(whole.text, denominator.text), denominator.end)
     }
+    // Zahl mit Tausenderpunkt („1.000“, „1.000,5“): höchstens drei Ziffern
+    // vorn, dann Gruppen aus Punkt und genau drei Ziffern, danach weder
+    // Ziffer noch Punkt.
+    if whole.text.count <= 3, let grouped = thousands(characters, whole: whole) {
+      return grouped
+    }
     // Dezimalzahl mit Komma oder Punkt.
     if whole.end < characters.count, characters[whole.end] == "," || characters[whole.end] == ".",
       let decimals = digits(characters, from: whole.end + 1)
@@ -241,6 +314,28 @@ enum ShoppingText {
       return (Double("\(whole.text).\(decimals.text)"), decimals.end)
     }
     return (wholeValue, whole.end)
+  }
+
+  private static func thousands(_ characters: [Character], whole: (text: String, end: Int))
+    -> (value: Double?, end: Int)?
+  {
+    var text = whole.text
+    var end = whole.end
+    while end < characters.count, characters[end] == ".",
+      let group = digits(characters, from: end + 1), group.text.count >= 3
+    {
+      guard group.text.count == 3 else { return nil }
+      text += group.text
+      end = group.end
+    }
+    guard end > whole.end else { return nil }
+    if end < characters.count, isDigit(characters[end]) || characters[end] == "." {
+      return nil
+    }
+    if end < characters.count, characters[end] == ",", let decimals = digits(characters, from: end + 1) {
+      return (Double("\(text).\(decimals.text)"), decimals.end)
+    }
+    return (Double(text), end)
   }
 
   private static func digits(_ characters: [Character], from start: Int) -> (text: String, end: Int)? {
@@ -281,7 +376,7 @@ enum ShoppingText {
   /// ausgeschrieben, Akzente und Satzzeichen entfernt.
   static func simplify(_ text: String) -> String {
     var result = ""
-    for character in trim(text).lowercased() {
+    for character in trim(text.precomposedStringWithCanonicalMapping).lowercased() {
       switch character {
       case "ä": result += "ae"
       case "ö": result += "oe"

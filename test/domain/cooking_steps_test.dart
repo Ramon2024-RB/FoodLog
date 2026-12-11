@@ -18,6 +18,12 @@ void main() {
       expect(_labels('1,5 Stunden schmoren'), ['1:30:00']);
     });
 
+    test('riesige Zeitangaben stürzen nicht ab und sind kein Timer', () {
+      expect(_labels('${'9' * 400} Minuten warten'), isEmpty);
+      expect(_labels('99999999 Stunden ruhen lassen'), isEmpty);
+      expect(_labels('12 Stunden ruhen lassen'), ['12:00:00']);
+    });
+
     test('verbindet Stunden mit folgenden Minuten', () {
       expect(_labels('1 Std. 30 Min. garen'), ['1:30:00']);
       expect(_labels('2 Stunden und 15 Minuten backen'), ['2:15:00']);

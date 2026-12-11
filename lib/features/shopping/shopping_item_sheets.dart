@@ -55,8 +55,16 @@ class _ShoppingItemSheetState extends State<_ShoppingItemSheet> {
   double? get _quantityValue {
     final text = _quantity.text.trim();
     if (text.isEmpty) return 0;
-    final value = double.tryParse(text.replaceAll(',', '.'));
-    return value == null || !value.isFinite || value < 0 ? null : value;
+    final value = Quantities.parseNumber(text);
+    return value == null || !Quantities.isValidQuantity(value) ? null : value;
+  }
+
+  String? get _quantityError {
+    if (_quantityValue != null) return null;
+    final value = Quantities.parseNumber(_quantity.text);
+    return value != null && value > Quantities.maxQuantity
+        ? Quantities.tooLargeMessage
+        : 'Bitte eine Zahl eingeben';
   }
 
   Future<void> _chooseUnit() async {
@@ -122,9 +130,7 @@ class _ShoppingItemSheetState extends State<_ShoppingItemSheet> {
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              errorText: _quantityValue == null
-                  ? 'Bitte eine Zahl eingeben'
-                  : null,
+              errorText: _quantityError,
               onChanged: (_) => setState(() => _hasChanges = true),
             ),
             GroupRow(

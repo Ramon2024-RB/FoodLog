@@ -29,10 +29,10 @@ abstract final class ShoppingInput {
     );
   }
 
-  // Trennt Artikel: Komma (nicht in „1,5“), Semikolon, Zeilenumbruch, „&“
-  // sowie die Wörter „und“ und „sowie“.
+  // Trennt Artikel: Komma (nicht in „1,5“), Semikolon, Zeilenumbruch (auch
+  // „\r\n“ und „\r“), „&“ sowie die Wörter „und“ und „sowie“.
   static final RegExp _separators = RegExp(
-    r'(?<!\d),|,(?!\d)|;|\n|&|\s+(?:und|sowie)\s+',
+    r'(?<!\d),|,(?!\d)|;|\r\n|\r|\n|&|\s+(?:und|sowie)\s+',
     caseSensitive: false,
   );
 
@@ -67,16 +67,64 @@ abstract final class ShoppingInput {
   /// Teilt einen gesprochenen Satz in einzelne Artikeltexte, z. B.
   /// „Milch, 2 Eier und Tomaten“ → „Milch“, „2 Eier“, „Tomaten“.
   static List<String> split(String text) => [
-    for (final part in text.split(_separators))
+    for (final part in Units.composeAccents(text).split(_separators))
       if (_clean(part) case final item when item.isNotEmpty) item,
   ];
 
   /// Zerlegt einen gesprochenen Satz in Artikel mit Menge und Einheit.
   /// Zahlwörter werden zu Ziffern („zwei Liter Milch“ → 2 l Milch), der
   /// Name beginnt immer mit einem Großbuchstaben.
+  /// Gesprochene Mengen werden umgerechnet: „ein halbes Kilo Mehl“ →
+  /// 0,5 kg, „ein Pfund Hackfleisch“ → 500 g, „ein Dutzend Eier“ → 12,
+  /// „zwei bis drei Zwiebeln“ → 3 (Spanne zählt mit der größeren Menge).
   static List<ShoppingEntry> parseSpoken(String text) => [
-    for (final item in split(text)) _capitalized(parse(_withDigits(item))),
+    for (final item in split(text)) _capitalized(parse(_spokenAmount(item))),
   ];
+
+  // Mengenwörter nach der Zahl: Faktor und Einheit, die sie ersetzen.
+  static const Map<String, (double, String?)> _amountWords = {
+    'pfund': (500, Units.gram),
+    'dutzend': (12, null),
+  };
+
+  static const Set<String> _halfWords = {'halbe', 'halben', 'halber', 'halbes'};
+
+  // Wandelt gesprochene Mengen am Anfang eines Artikels in Ziffern um.
+  static String _spokenAmount(String item) {
+    var words = item.split(RegExp(r'\s+'));
+    if (words.length < 2) return item;
+    // „ein halbes Kilo“, „einen halben Liter“, „halbe Gurke“
+    final halfAt = _numberWords[words.first.toLowerCase()] == '1' ? 1 : 0;
+    if (words.length > halfAt + 1 &&
+        _halfWords.contains(words[halfAt].toLowerCase())) {
+      words = ['0,5', ...words.skip(halfAt + 1)];
+    } else {
+      final number = _numberWords[words.first.toLowerCase()];
+      if (number != null) words = [number, ...words.skip(1)];
+    }
+    // „zwei bis drei Zwiebeln“ → „2-3 Zwiebeln“
+    if (words.length > 3 && words[1].toLowerCase() == 'bis') {
+      final upper = _numberWords[words[2].toLowerCase()] ?? words[2];
+      if (Quantities.parseNumber(words.first) != null &&
+          Quantities.parseNumber(upper) != null) {
+        words = ['${words.first}-$upper', ...words.skip(3)];
+      }
+    }
+    // „1 Pfund Hackfleisch“ → „500 g Hackfleisch“, „1 Dutzend Eier“ → „12 Eier“
+    if (words.length > 2) {
+      final word = _amountWords[words[1].toLowerCase()];
+      final value = Quantities.parseNumber(words.first);
+      if (word != null && value != null) {
+        final (factor, unit) = word;
+        words = [
+          Quantities.formatNumber(value * factor),
+          ?unit,
+          ...words.skip(2),
+        ];
+      }
+    }
+    return words.join(' ');
+  }
 
   static String _clean(String part) => part
       .trim()
@@ -84,14 +132,6 @@ abstract final class ShoppingInput {
       .trim()
       .replaceFirst(_leadingFillers, '')
       .trim();
-
-  static String _withDigits(String item) {
-    final words = item.split(RegExp(r'\s+'));
-    if (words.length < 2) return item;
-    final number = _numberWords[words.first.toLowerCase()];
-    if (number == null) return item;
-    return [number, ...words.skip(1)].join(' ');
-  }
 
   static ShoppingEntry _capitalized(ShoppingEntry entry) {
     final name = entry.name;
