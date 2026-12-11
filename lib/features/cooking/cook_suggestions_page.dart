@@ -166,7 +166,7 @@ class SuggestionGroup extends StatelessWidget {
                     ? null
                     : stores.recipes.photoFile(covers[match.recipe.id]!),
                 meta: cookableMeta(match),
-                metaColor: match.missing == 0 ? colors.primary : null,
+                metaColor: match.missing == 0 ? colors.herb : null,
                 onTap: () => openRecipeDetail(context, match.recipe.id),
               ),
               if (showShoppingButton && match.missing > 0)

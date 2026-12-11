@@ -132,7 +132,7 @@ class _StaplesPageState extends State<StaplesPage> with DataPage {
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(
                                 color: item.quantity > 0
-                                    ? colors.primary
+                                    ? colors.herb
                                     : colors.warning,
                               ),
                         ),

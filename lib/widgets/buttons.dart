@@ -14,9 +14,12 @@ ButtonStyle destructiveButtonStyle(BuildContext context) {
 
 /// Stil für Tonal-Buttons (Höhe 44, `primarySoft`, 15/700).
 ///
+/// Mit [compact] ist der Button sichtbar 36 hoch (Innenabstand 12, Icon 18),
+/// die Tap-Fläche bleibt 44.
+///
 /// Der Textstil wird aus dem Theme abgeleitet, damit die Schrift erhalten
 /// bleibt (ein eigener Button-Textstil ersetzt den geerbten vollständig).
-ButtonStyle tonalButtonStyle(BuildContext context) {
+ButtonStyle tonalButtonStyle(BuildContext context, {bool compact = false}) {
   final colors = FoodLogColors.of(context);
 
   return FilledButton.styleFrom(
@@ -24,8 +27,38 @@ ButtonStyle tonalButtonStyle(BuildContext context) {
     foregroundColor: colors.onPrimarySoft,
     disabledBackgroundColor: colors.primarySoft.withValues(alpha: 0.5),
     disabledForegroundColor: colors.onPrimarySoft.withValues(alpha: 0.4),
+    minimumSize: compact ? const Size(44, 36) : const Size(64, 44),
+    padding: EdgeInsets.symmetric(horizontal: compact ? 12 : 16),
+    iconSize: compact ? 18 : null,
+    // Kompakt: sichtbar 36, die Tap-Fläche wird auf mindestens 44 erweitert.
+    tapTargetSize: compact ? MaterialTapTargetSize.padded : null,
+    textStyle: Theme.of(context).textTheme.labelLarge
+        ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+  );
+}
+
+/// Stil für kleine Primär-Buttons (Höhe 44, `primary`, 17/700, Icon 20),
+/// z. B. in der Hero-Karte auf „Heute“.
+ButtonStyle smallPrimaryButtonStyle(BuildContext context) {
+  final colors = FoodLogColors.of(context);
+
+  return FilledButton.styleFrom(
+    backgroundColor: colors.primary,
+    foregroundColor: colors.onPrimary,
     minimumSize: const Size(64, 44),
-    padding: const EdgeInsets.symmetric(horizontal: 16),
+    padding: const EdgeInsets.symmetric(horizontal: 18),
+    iconSize: 20,
+    textStyle: Theme.of(context).textTheme.labelLarge,
+  );
+}
+
+/// Stil für dezente Text-Buttons (`inkSecondary`, 15/700), z. B.
+/// „Ausblenden“.
+ButtonStyle subtleTextButtonStyle(BuildContext context) {
+  final colors = FoodLogColors.of(context);
+
+  return TextButton.styleFrom(
+    foregroundColor: colors.inkSecondary,
     textStyle: Theme.of(context).textTheme.labelLarge
         ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
   );

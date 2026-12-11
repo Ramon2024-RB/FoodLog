@@ -83,8 +83,8 @@ class SwipeRow extends StatelessWidget {
       background: start == null
           ? deleteBackground
           : background(
-              colors.primary,
-              colors.onPrimary,
+              colors.herb,
+              colors.onHerb,
               start.icon,
               start.label,
               Alignment.centerLeft,

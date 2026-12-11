@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'foodlog_colors.dart';
 
-/// Theme der Gestaltung „Frische Küche“ (hell und dunkel).
+/// Theme der Gestaltung „Holzbrett“ (hell und dunkel).
 abstract final class FoodLogTheme {
   static const String fontFamily = 'Nunito';
 
@@ -52,6 +52,10 @@ abstract final class FoodLogTheme {
       onSecondary: c.onPrimary,
       secondaryContainer: c.warningSoft,
       onSecondaryContainer: c.warning,
+      tertiary: c.herb,
+      onTertiary: c.onHerb,
+      tertiaryContainer: c.herbSoft,
+      onTertiaryContainer: c.herb,
       surface: c.surface,
       onSurface: c.ink,
       onSurfaceVariant: c.inkSecondary,

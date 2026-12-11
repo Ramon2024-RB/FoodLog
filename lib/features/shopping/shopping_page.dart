@@ -930,7 +930,7 @@ class _ShoppingRow extends StatelessWidget {
                         ? Icons.check_circle_rounded
                         : Icons.radio_button_unchecked_rounded,
                     size: 24,
-                    color: done ? colors.primary : colors.inkSecondary,
+                    color: done ? colors.herb : colors.inkSecondary,
                   ),
                 ),
                 const SizedBox(width: 10),

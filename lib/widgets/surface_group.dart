@@ -103,25 +103,56 @@ class SurfaceGroup extends StatelessWidget {
   }
 }
 
-/// Icon-Kachel 32 × 32 in `primarySoft`.
+/// Farbton einer [IconTile].
+enum IconTileTone {
+  /// `primarySoft` mit Icon in `onPrimarySoft` (Standard).
+  primary,
+
+  /// `herbSoft` mit Icon in `herb` für „erledigt“ bzw. „vorhanden“.
+  herb,
+}
+
+/// Icon-Kachel (Standard 32 × 32, Radius 10) in `primarySoft` bzw.
+/// `herbSoft`.
 class IconTile extends StatelessWidget {
-  const IconTile({super.key, required this.icon});
+  const IconTile({
+    super.key,
+    required this.icon,
+    this.size = 32,
+    this.iconSize,
+    this.radius = FoodLogRadius.s,
+    this.tone = IconTileTone.primary,
+  });
 
   final IconData icon;
+  final double size;
+
+  /// Ohne Angabe 20, bei Kacheln ab 44 pt 22.
+  final double? iconSize;
+  final double radius;
+  final IconTileTone tone;
 
   @override
   Widget build(BuildContext context) {
     final colors = FoodLogColors.of(context);
+    final (background, foreground) = switch (tone) {
+      IconTileTone.primary => (colors.primarySoft, colors.onPrimarySoft),
+      IconTileTone.herb => (colors.herbSoft, colors.herb),
+    };
 
     return ExcludeSemantics(
       child: Container(
-        width: 32,
-        height: 32,
+        width: size,
+        height: size,
         decoration: BoxDecoration(
-          color: colors.primarySoft,
-          borderRadius: BorderRadius.circular(FoodLogRadius.s),
+          color: background,
+          borderRadius: BorderRadius.circular(radius),
         ),
-        child: Icon(icon, size: 20, color: colors.primary),
+        child: Icon(
+          icon,
+          size: iconSize ?? (size >= 44 ? 22 : 20),
+          color: foreground,
+        ),
       ),
     );
   }

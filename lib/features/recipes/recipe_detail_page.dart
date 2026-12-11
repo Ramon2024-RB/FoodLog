@@ -441,7 +441,7 @@ class _IngredientRow extends StatelessWidget {
     final status = switch (state) {
       IngredientState.available => (
         Icons.check_circle_rounded,
-        colors.primary,
+        colors.herb,
         'vorrätig',
       ),
       IngredientState.insufficient => (
