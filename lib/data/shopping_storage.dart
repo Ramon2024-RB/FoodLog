@@ -43,13 +43,15 @@ class ShoppingStorage {
   static const double _epsilon = 0.00001;
 
   Future<void> initialize() async {
-    if (_database != null) return;
+    // Eine geschlossene Verbindung (z. B. nach dem Wiederherstellen eines
+    // Backups) wird durch eine neu geöffnete ersetzt.
+    if (_database?.isOpen ?? false) return;
     _database = await _opener();
   }
 
   AppDatabase get _app {
     final database = _database;
-    if (database == null) {
+    if (database == null || !database.isOpen) {
       throw StateError('Die Einkaufsdatenbank ist nicht geöffnet.');
     }
     return database;

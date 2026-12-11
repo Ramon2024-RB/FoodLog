@@ -76,6 +76,7 @@ class _StaplesPageState extends State<StaplesPage> with DataPage {
               text:
                   'Der Grundvorrat konnte nicht geladen werden. Bitte versuche '
                   'es noch einmal.',
+              error: loadError,
               onRetry: retry,
             ),
           )

@@ -88,6 +88,7 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
           SliverFillRemaining(
             child: LoadErrorState(
               text: loadFailedFor('Die Rezepte'),
+              error: loadError,
               onRetry: retry,
             ),
           )

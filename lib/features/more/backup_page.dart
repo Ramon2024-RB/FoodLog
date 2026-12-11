@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,7 +45,7 @@ class _BackupPageState extends State<BackupPage> {
       final service = BackupService(
         directoryPath: directory,
         safetyDirectoryPath: p.join(directory, safetyCopyDirectoryName),
-      );
+      )..discardStaleStaging();
       if (!mounted) return;
       setState(() {
         _service = service;
@@ -70,87 +69,95 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
-  Future<Uint8List?> _createBackup() async {
+  /// Schreibt ein Backup in ein temporäres Verzeichnis und übergibt die
+  /// Datei an [use]. Das Verzeichnis wird danach entfernt.
+  Future<void> _withBackupFile(Future<void> Function(File file) use) async {
     final service = _service;
-    if (service == null) return null;
-    try {
-      final database = await AppDatabase.shared();
-      if (!mounted) return null;
-      return service.create(
-        database,
-        settings: AppScope.of(context).settings.toBackupJson(),
-      );
-    } on Object catch (error) {
-      if (mounted) {
-        showFailure(
-          context,
-          'Das Backup konnte nicht erstellt werden. Bitte versuche es noch '
-          'einmal.',
-          error: error,
-        );
-      }
-      return null;
-    }
-  }
-
-  Future<void> _share(Rect? origin) => _withBusy(() async {
-    final bytes = await _createBackup();
-    if (bytes == null || !mounted) return;
-    final temp = await Directory.systemTemp.createTemp('foodlog_share_');
+    if (service == null) return;
+    final temp = await Directory.systemTemp.createTemp('foodlog_export_');
     try {
       final file = File(
         p.join(temp.path, BackupService.suggestedFileName(DateTime.now())),
       );
-      await file.writeAsBytes(bytes, flush: true);
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path, mimeType: BackupService.mimeType)],
-          sharePositionOrigin: origin,
-        ),
-      );
-    } on Object catch (error) {
-      if (mounted) {
-        showFailure(
-          context,
-          'Das Teilen-Menü konnte nicht geöffnet werden. Bitte versuche es '
-          'noch einmal.',
-          error: error,
+      try {
+        final database = await AppDatabase.shared();
+        if (!mounted) return;
+        service.createFile(
+          database,
+          file.path,
+          settings: AppScope.of(context).settings.toBackupJson(),
         );
+      } on Object catch (error) {
+        if (mounted) {
+          showFailure(
+            context,
+            'Das Backup konnte nicht erstellt werden. Bitte versuche es noch '
+            'einmal.',
+            error: error,
+          );
+        }
+        return;
       }
+      if (mounted) await use(file);
     } finally {
       await temp.delete(recursive: true);
     }
-  });
+  }
 
-  Future<void> _saveAs() => _withBusy(() async {
-    final bytes = await _createBackup();
-    if (bytes == null || !mounted) return;
-    try {
-      final target = await FilePicker.saveFile(
-        dialogTitle: 'Backup speichern',
-        fileName: BackupService.suggestedFileName(DateTime.now()),
-        bytes: bytes,
-        mimeType: BackupService.mimeType,
-      );
-      if (target != null && mounted) showMessage(context, 'Backup gespeichert');
-    } on Object catch (error) {
-      if (mounted) {
-        showFailure(
-          context,
-          'Das Backup konnte nicht gespeichert werden. Bitte versuche es noch '
-          'einmal.',
-          error: error,
+  Future<void> _share(Rect? origin) => _withBusy(
+    () => _withBackupFile((file) async {
+      try {
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: BackupService.mimeType)],
+            sharePositionOrigin: origin,
+          ),
         );
+      } on Object catch (error) {
+        if (mounted) {
+          showFailure(
+            context,
+            'Das Teilen-Menü konnte nicht geöffnet werden. Bitte versuche es '
+            'noch einmal.',
+            error: error,
+          );
+        }
       }
-    }
-  });
+    }),
+  );
+
+  Future<void> _saveAs() => _withBusy(
+    () => _withBackupFile((file) async {
+      try {
+        // Der Dialog „Speichern unter …“ erwartet den Inhalt als Bytes.
+        final target = await FilePicker.saveFile(
+          dialogTitle: 'Backup speichern',
+          fileName: p.basename(file.path),
+          bytes: await file.readAsBytes(),
+          mimeType: BackupService.mimeType,
+        );
+        if (target != null && mounted) {
+          showMessage(context, 'Backup gespeichert');
+        }
+      } on Object catch (error) {
+        if (mounted) {
+          showFailure(
+            context,
+            'Das Backup konnte nicht gespeichert werden. Bitte versuche es '
+            'noch einmal.',
+            error: error,
+          );
+        }
+      }
+    }),
+  );
 
   Future<void> _pickAndRestore() async {
     final service = _service;
     if (service == null || _busy) return;
-    final PlatformFile? file;
+    final PlatformFile? picked;
     try {
-      file = await FilePicker.pickFile(dialogTitle: 'Backup auswählen');
+      picked = await FilePicker.pickFile(dialogTitle: 'Backup auswählen');
     } on Object catch (error) {
       if (mounted) {
         showFailure(
@@ -161,39 +168,59 @@ class _BackupPageState extends State<BackupPage> {
       }
       return;
     }
-    if (file == null || !mounted) return;
-    final BackupContents contents;
-    try {
-      contents = service.read(await file.readAsBytes());
-    } on BackupException catch (error) {
-      if (mounted) showMessage(context, error.message);
-      return;
-    } on Object catch (error) {
-      if (mounted) {
-        showFailure(
-          context,
-          'Die Datei konnte nicht gelesen werden.',
-          error: error,
-        );
+    if (picked == null || !mounted) return;
+    final file = picked;
+    await _readAndRestore(() async {
+      final path = file.path;
+      if (path != null) return service.read(path);
+      // Ohne lokalen Pfad wird die Datei gestreamt zwischengespeichert.
+      final temp = await Directory.systemTemp.createTemp('foodlog_import_');
+      try {
+        final copy = File(p.join(temp.path, 'backup.$_extension'));
+        final sink = copy.openWrite();
+        await sink.addStream(file.readAsByteStream());
+        await sink.close();
+        return service.read(copy.path);
+      } finally {
+        await temp.delete(recursive: true);
       }
+    });
+  }
+
+  static const String _extension = BackupService.fileExtension;
+
+  /// Liest ein Backup mit Fortschrittsanzeige, fragt nach und stellt es
+  /// wieder her. Wird abgebrochen, werden die entpackten Dateien entfernt.
+  Future<void> _readAndRestore(Future<BackupContents> Function() read) async {
+    BackupContents? contents;
+    await _withBusy(() async {
+      try {
+        contents = await read();
+      } on BackupException catch (error) {
+        if (mounted) showMessage(context, error.message);
+      } on Object catch (error) {
+        if (mounted) {
+          showFailure(
+            context,
+            'Die Datei konnte nicht gelesen werden.',
+            error: error,
+          );
+        }
+      }
+    });
+    final loaded = contents;
+    if (loaded == null) return;
+    if (!mounted) {
+      loaded.discard();
       return;
     }
-    if (!mounted) return;
-    await _confirmAndRestore(contents);
+    await _confirmAndRestore(loaded);
   }
 
   Future<void> _restoreSafetyCopy(SafetyCopy copy) async {
     final service = _service;
     if (service == null || _busy) return;
-    final BackupContents contents;
-    try {
-      contents = service.read(await copy.file.readAsBytes());
-    } on BackupException catch (error) {
-      if (mounted) showMessage(context, error.message);
-      return;
-    }
-    if (!mounted) return;
-    await _confirmAndRestore(contents);
+    await _readAndRestore(() async => service.read(copy.file.path));
   }
 
   Future<void> _confirmAndRestore(BackupContents contents) async {
@@ -212,7 +239,10 @@ class _BackupPageState extends State<BackupPage> {
       confirmLabel: 'Ersetzen',
       destructive: true,
     );
-    if (!confirmed || !mounted) return;
+    if (!confirmed || !mounted) {
+      contents.discard();
+      return;
+    }
     await _withBusy(() => _restore(contents));
   }
 
@@ -221,22 +251,17 @@ class _BackupPageState extends State<BackupPage> {
     final controller = AppScope.of(context);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final AppDatabase current;
+    // Lässt sich die bisherige Datenbank nicht öffnen (z. B. nach einem
+    // Migrationsfehler), wird trotzdem wiederhergestellt; vorher sichert
+    // FoodLog die Dateien unverändert als Rohkopie.
+    AppDatabase? current;
     try {
       current = await AppDatabase.shared();
     } on Object catch (error) {
-      if (mounted) {
-        showFailure(
-          context,
-          'Das Backup konnte nicht wiederhergestellt werden. Deine bisherigen '
-          'Daten sind unverändert.',
-          error: error,
-        );
-      }
-      return;
+      debugPrint('FoodLog: Bisherige Datenbank nicht geöffnet – $error');
     }
     try {
-      final restored = service.restore(
+      final restored = await service.restore(
         contents,
         current: current,
         settings: controller.settings.toBackupJson(),
@@ -245,12 +270,17 @@ class _BackupPageState extends State<BackupPage> {
       await controller.settings.applyBackup(contents.settings);
     } on BackupException catch (error) {
       // Die bisherige Verbindung ist geschlossen; der vorherige Stand liegt
-      // wieder auf dem Gerät und wird neu geöffnet.
+      // wieder auf dem Gerät und wird neu geöffnet. Alle Seiten werden neu
+      // aufgebaut, damit keine mehr die geschlossene Verbindung nutzt.
       _reopenDatabase();
+      _refreshSafetyCopies();
+      controller.rebuildAll();
       if (mounted) showMessage(context, error.message);
       return;
     } on Object catch (error) {
       _reopenDatabase();
+      _refreshSafetyCopies();
+      controller.rebuildAll();
       if (mounted) {
         showFailure(
           context,
@@ -273,8 +303,16 @@ class _BackupPageState extends State<BackupPage> {
         AppDatabase.openInDirectory(_service!.directoryPath),
       );
     } on Object catch (error) {
+      // Der nächste Zugriff (z. B. „Erneut versuchen“) öffnet neu.
       debugPrint('FoodLog: Datenbank nicht wieder geöffnet – $error');
+      AppDatabase.forgetShared();
     }
+  }
+
+  void _refreshSafetyCopies() {
+    final service = _service;
+    if (service == null || !mounted) return;
+    setState(() => _safetyCopies = service.safetyCopies());
   }
 
   @override

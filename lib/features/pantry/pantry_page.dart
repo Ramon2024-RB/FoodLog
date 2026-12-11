@@ -62,6 +62,7 @@ class _PantryPageState extends State<PantryPage> with DataPage {
               text:
                   'Der Vorrat konnte nicht geladen werden. Bitte versuche es '
                   'noch einmal.',
+              error: loadError,
               onRetry: retry,
             ),
           )

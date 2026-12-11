@@ -517,6 +517,7 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
               text:
                   'Die Einkaufsliste konnte nicht geladen werden. Bitte '
                   'versuche es noch einmal.',
+              error: loadError,
               onRetry: retry,
             ),
           )

@@ -50,6 +50,7 @@ class _FoldersPageState extends State<FoldersPage> with DataPage {
           SliverFillRemaining(
             child: LoadErrorState(
               text: loadFailedFor('Die Ordner'),
+              error: loadError,
               onRetry: retry,
             ),
           )

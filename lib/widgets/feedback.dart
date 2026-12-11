@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/schema.dart';
+
 /// Kurze Meldung als schwebende SnackBar.
 void showMessage(BuildContext context, String text) {
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -57,3 +59,15 @@ String saveFailedFor(String what, {bool form = false}) =>
 /// Text für Ladefehler, z. B. „Die Rezepte konnten nicht geladen werden.“
 String loadFailedFor(String what) =>
     '$what konnten nicht geladen werden. Bitte versuche es noch einmal.';
+
+/// Verständliche Meldung für bekannte Ursachen eines Ladefehlers oder
+/// `null`, wenn der allgemeine Text passt.
+String? describeLoadError(Object? error) => switch (error) {
+  SchemaTooNewException() =>
+    'Diese Daten stammen aus einer neueren FoodLog-Version. Bitte '
+        'aktualisiere die App.',
+  SchemaMigrationException() =>
+    'Deine Daten konnten nicht für diese FoodLog-Version übernommen werden. '
+        'Unter „Mehr“ → „Backup“ kannst du ein Backup wiederherstellen.',
+  _ => null,
+};

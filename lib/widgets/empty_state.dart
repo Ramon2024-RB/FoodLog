@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme/foodlog_colors.dart';
+import 'feedback.dart';
 
 /// Leerer Zustand mit Kreis-Symbol, Titel, Text und optionaler Aktion.
 class EmptyState extends StatelessWidget {
@@ -106,10 +107,19 @@ class NoResultsState extends StatelessWidget {
 
 /// Ladefehler mit „Erneut versuchen“.
 class LoadErrorState extends StatelessWidget {
-  const LoadErrorState({super.key, required this.text, required this.onRetry});
+  const LoadErrorState({
+    super.key,
+    required this.text,
+    required this.onRetry,
+    this.error,
+  });
 
   final String text;
   final VoidCallback onRetry;
+
+  /// Ursache des Ladefehlers. Bei bekannten Ursachen (neuere Datenversion,
+  /// fehlgeschlagene Übernahme) ersetzt eine passende Meldung [text].
+  final Object? error;
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +130,7 @@ class LoadErrorState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              text,
+              describeLoadError(error) ?? text,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyLarge,
             ),

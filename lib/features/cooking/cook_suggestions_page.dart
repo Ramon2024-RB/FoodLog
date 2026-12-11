@@ -89,6 +89,7 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage>
           SliverFillRemaining(
             child: LoadErrorState(
               text: loadFailedFor('Die Kochvorschläge'),
+              error: loadError,
               onRetry: retry,
             ),
           )

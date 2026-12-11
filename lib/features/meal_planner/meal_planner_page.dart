@@ -195,6 +195,7 @@ class _MealPlannerPageState extends State<MealPlannerPage> with DataPage {
         text:
             'Der Essensplan konnte nicht geladen werden. Bitte versuche es '
             'noch einmal.',
+        error: loadError,
         onRetry: retry,
       );
     }

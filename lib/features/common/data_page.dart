@@ -12,6 +12,9 @@ mixin DataPage<T extends StatefulWidget> on State<T> {
   final Stores stores = Stores();
   bool loading = true;
   bool loadFailed = false;
+
+  /// Ursache des letzten Ladefehlers für eine passende Meldung.
+  Object? loadError;
   late final AppLifecycleListener _lifecycle;
 
   /// Liest die Daten (synchron) in den Zustand der Seite.
@@ -51,6 +54,7 @@ mixin DataPage<T extends StatefulWidget> on State<T> {
     setState(() {
       loading = false;
       loadFailed = true;
+      loadError = error;
     });
   }
 
@@ -59,7 +63,10 @@ mixin DataPage<T extends StatefulWidget> on State<T> {
     if (!mounted || loading) return;
     try {
       readData();
-      setState(() => loadFailed = false);
+      setState(() {
+        loadFailed = false;
+        loadError = null;
+      });
     } on Object catch (error, stackTrace) {
       _failed(error, stackTrace);
     }

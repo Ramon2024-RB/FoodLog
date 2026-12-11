@@ -118,6 +118,7 @@ class _TodayPageState extends State<TodayPage> with DataPage {
               text:
                   'Die Übersicht konnte nicht geladen werden. Bitte versuche '
                   'es noch einmal.',
+              error: loadError,
               onRetry: retry,
             ),
           )

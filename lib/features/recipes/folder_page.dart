@@ -112,6 +112,7 @@ class _FolderPageState extends State<FolderPage> with DataPage {
           SliverFillRemaining(
             child: LoadErrorState(
               text: loadFailedFor('Die Rezepte'),
+              error: loadError,
               onRetry: retry,
             ),
           )

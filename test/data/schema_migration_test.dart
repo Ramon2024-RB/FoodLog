@@ -270,30 +270,111 @@ void main() {
     final db = sqlite3.openInMemory();
     addTearDown(db.close);
     db.execute('PRAGMA user_version = 99');
-    expect(() => DatabaseSchema.migrate(db), throwsStateError);
+    expect(
+      () => DatabaseSchema.migrate(db),
+      throwsA(isA<SchemaTooNewException>()),
+    );
     expect(DatabaseSchema.versionOf(db), 99);
   });
 
-  test(
-    'fehlgeschlagene Übernahme rollt zurück und lässt Altdateien liegen',
-    () {
-      // Eine beschädigte Altdatei: Tabelle mit fehlenden Pflichtspalten.
-      final broken = sqlite3.open(p.join(directory.path, 'foodlog_pantry.db'));
-      broken.execute('CREATE TABLE pantry_items (id TEXT PRIMARY KEY)');
-      broken.execute("INSERT INTO pantry_items VALUES ('x')");
-      broken.close();
+  test('kaputter Altdatensatz blockiert die Übernahme nicht', () async {
+    // Altdatei mit fehlenden Pflichtspalten und einem Datensatz ohne Namen.
+    final broken = sqlite3.open(p.join(directory.path, 'foodlog_pantry.db'));
+    broken.execute(
+      'CREATE TABLE pantry_items (id TEXT PRIMARY KEY, name TEXT)',
+    );
+    broken.execute("INSERT INTO pantry_items VALUES ('x', NULL)");
+    broken.execute("INSERT INTO pantry_items VALUES ('y', 'Reis')");
+    broken.close();
+    final recipes = sqlite3.open(p.join(directory.path, 'foodlog_recipes.db'));
+    recipes.execute(
+      'CREATE TABLE recipes (id TEXT PRIMARY KEY, title TEXT, '
+      'ingredients TEXT, steps TEXT, folder_ids TEXT)',
+    );
+    recipes.execute(
+      "INSERT INTO recipes VALUES ('r1', 'Suppe', 'Wasser\nSalz', "
+      "'{kaputt', '[\"f1\",\"f2\"]')",
+    );
+    recipes.close();
 
-      expect(
-        () => AppDatabase.openInDirectory(directory.path),
-        throwsA(isA<SqliteException>()),
-      );
-      expect(
-        File(p.join(directory.path, 'foodlog_pantry.db')).existsSync(),
-        isTrue,
-      );
-      final check = sqlite3.open(p.join(directory.path, AppDatabase.fileName));
-      addTearDown(check.close);
-      expect(DatabaseSchema.versionOf(check), 0);
-    },
-  );
+    final database = AppDatabase.openInDirectory(directory.path);
+    addTearDown(database.close);
+
+    final items = database.db.select('SELECT id, name, unit FROM pantry_items');
+    expect(items.map((row) => row['name']), ['Reis']);
+    final storage = RecipeStorage(opener: () async => database);
+    await storage.initialize();
+    final recipe = storage.getRecipes().single;
+    expect(recipe.ingredients.map((entry) => entry.text), ['Wasser', 'Salz']);
+    expect(recipe.steps, ['{kaputt']);
+    expect(recipe.folderIds, ['f1', 'f2']);
+    expect(
+      File(p.join(directory.path, 'foodlog_pantry.db.backup')).existsSync(),
+      isTrue,
+    );
+  });
+
+  test('unlesbare Altdatei wird umbenannt und übersprungen', () {
+    final path = p.join(directory.path, 'foodlog_recipes.db');
+    File(path).writeAsStringSync('keine Datenbank, sondern Text' * 100);
+    File('$path-wal').writeAsStringSync('alt');
+
+    final database = AppDatabase.openInDirectory(directory.path);
+    addTearDown(database.close);
+
+    expect(DatabaseSchema.versionOf(database.db), 3);
+    expect(File(path).existsSync(), isFalse);
+    expect(File('$path.defekt').existsSync(), isTrue);
+    expect(File('$path.defekt-wal').existsSync(), isTrue);
+  });
+
+  test('verwaiste Begleitdateien der Altdateien werden mit umbenannt', () {
+    _createLegacyFiles(directory.path, photoPath: 'recipe_photos/a.jpg');
+    final pantry = p.join(directory.path, 'foodlog_pantry.db');
+    File('$pantry-shm').writeAsBytesSync(const []);
+
+    final database = AppDatabase.openInDirectory(directory.path);
+    addTearDown(database.close);
+
+    expect(File('$pantry-shm').existsSync(), isFalse);
+    expect(File('$pantry.backup-shm').existsSync(), isTrue);
+  });
+
+  test('Rezept in mehreren Ordnern bleibt in allen Ordnern', () async {
+    _createLegacyFiles(directory.path, photoPath: 'recipe_photos/a.jpg');
+    final legacy = sqlite3.open(p.join(directory.path, 'foodlog_recipes.db'));
+    legacy.execute("INSERT INTO recipe_folders VALUES ('f2', 'Schnell', NULL)");
+    legacy.execute('''UPDATE recipes SET folder_ids = '["f1","f2"]' ''');
+    legacy.close();
+
+    final database = AppDatabase.openInDirectory(directory.path);
+    addTearDown(database.close);
+    final storage = RecipeStorage(opener: () async => database);
+    await storage.initialize();
+    expect(storage.getRecipes().single.folderIds, ['f1', 'f2']);
+  });
+
+  test('neuere Datenbank meldet sich verständlich', () {
+    final db = sqlite3.open(p.join(directory.path, AppDatabase.fileName));
+    db.execute('PRAGMA user_version = 99');
+    db.close();
+    expect(
+      () => AppDatabase.openInDirectory(directory.path),
+      throwsA(isA<SchemaTooNewException>()),
+    );
+  });
+
+  test('Überschriften nur ohne Ziffern und kurz', () {
+    expect(
+      DatabaseSchema.looksLikeHeading('Für den Teig: 200 g Mehl'),
+      isFalse,
+    );
+    expect(DatabaseSchema.looksLikeHeading('Salz:'), isFalse);
+    expect(DatabaseSchema.looksLikeHeading('Für den Teig:'), isTrue);
+    expect(
+      DatabaseSchema.looksLikeHeading('Zum Bestreuen nach dem Backen etwas:'),
+      isFalse,
+    );
+    expect(DatabaseSchema.looksLikeHeading('Für die 2 Böden'), isFalse);
+  });
 }

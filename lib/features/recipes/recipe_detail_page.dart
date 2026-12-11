@@ -176,6 +176,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
         text:
             'Das Rezept konnte nicht geladen werden. Bitte versuche es '
             'noch einmal.',
+        error: loadError,
         onRetry: retry,
       );
     }
