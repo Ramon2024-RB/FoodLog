@@ -71,7 +71,7 @@ class _FolderSelectionState extends State<_FolderSelection> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
               child: Text(
-                'Noch keine Ordner. Lege sie unter Rezepte → „Neuer Ordner“ an.',
+                'Noch keine Ordner. Lege sie unter „Rezepte“ mit „Neuer Ordner“ an.',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: colors.inkSecondary,
                 ),

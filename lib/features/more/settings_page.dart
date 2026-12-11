@@ -183,8 +183,8 @@ class _SettingsPageState extends State<SettingsPage> {
               'keine Cloud, keine Werbung und kein Tracking. Spracheingaben '
               'werden nur auf dem Gerät erkannt.\n\nDa keine Cloud-Kopie '
               'existiert, gehen die Daten beim Löschen der App oder Verlust des '
-              'Geräts verloren. Erstelle deshalb regelmäßig ein Backup unter '
-              'Mehr → Backup.',
+              'Geräts verloren. Erstelle deshalb regelmäßig ein Backup im Bereich '
+              '„Mehr“ unter „Backup“.',
             ),
             const GroupSectionTitle(title: 'Hinweis'),
             const GroupFooter(
