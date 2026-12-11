@@ -1,9 +1,11 @@
-# FoodLog – Designvorgaben „Frische Küche“
+# FoodLog – Designvorgaben „Holzbrett“
 
-Verbindliche Umsetzungsvorgaben für Version 1.0; sie ersetzen die frühere Cupertino-Vorgabe vollständig.
+Verbindliche Umsetzungsvorgaben für Version 1.0; sie ersetzen die frühere Cupertino-Vorgabe und die frühere
+grüne Gestaltung „Frische Küche“ vollständig.
 Aufbau und Bausteine folgen den anderen Apps desselben Anbieters (Material-Basis mit eigenen Tokens, große
-Titel, gruppierte Karten, schwebende Tab-Leiste, im Folgenden „Schwester-App“). Eigene Identität: Grün,
-frisch, hell und aufgeräumt wie eine saubere Arbeitsfläche.
+Titel, gruppierte Karten, schwebende Tab-Leiste, im Folgenden „Schwester-App“). Eigene Identität: warm und
+einladend wie eine Küche am Abend. Die Farben kommen aus dem App-Icon: cremige Arbeitsfläche, Akzent in Zimt
+bzw. Karamell wie das Holzbrett, Kräutergrün nur dort, wo etwas frisch, vorrätig oder erledigt ist.
 
 - Maße in pt, Farben als sRGB-Hex. Nur iPhone, nur Hochformat (`DeviceOrientation.portraitUp`).
 - Sprache: Deutsch, Du-Form, kurze Sätze, keine Fachbegriffe. Datum `de_DE` („Mi., 10. Dez.“), Mengen mit
@@ -20,34 +22,48 @@ das Theme der Schwester-App. Keine Hex-Werte in Screens, nur Tokens.
 
 | Token | Hell | Dunkel | Verwendung |
 |---|---|---|---|
-| `background` | `#F3F6EF` | `#0F1612` | Seitenhintergrund |
-| `surface` | `#FDFEFB` | `#18211B` | Karten, Gruppen, Zeilen, Tab-Leiste |
-| `surfaceRaised` | `#FFFFFF` | `#1F2A23` | Dialoge, Bottom Sheets, Menüs |
-| `ink` | `#17261C` | `#E5EEE7` | Haupttext |
-| `inkSecondary` | `#55645A` | `#A0B2A6` | Nebentext, Mengen, inaktive Tabs, Platzhalter |
-| `primary` | `#1E7A47` | `#6FD49A` | Akzent, aktive Tabs, Buttons, Haken, Links |
-| `onPrimary` | `#FFFFFF` | `#06210F` | Text/Icons auf `primary` |
-| `primarySoft` | `#DDF0E2` | `#1D3A28` | Icon-Kacheln, Chips, Badge „Heute“, Kreis in leeren Zuständen |
-| `onPrimarySoft` | `#166038` | `#9FE3B8` | Text/Icons auf `primarySoft` |
-| `fresh` | `#4FBF7F` | `#4FBF7F` | Nur Deko, nie Text oder Bedienelement |
-| `leaf` | `#C8F5D6` | `#9FE3B8` | Nur Deko |
-| `warning` | `#9A4A00` | `#FFB86B` | MHD-Hinweise (Text und Icon) |
-| `warningSoft` | `#FCEBD7` | `#3A2A14` | Hinterlegung MHD-Badge |
+| `background` | `#F7F1E8` | `#1A1411` | Seitenhintergrund |
+| `surface` | `#FFFCF7` | `#261E19` | Karten, Gruppen, Zeilen, Tab-Leiste |
+| `surfaceRaised` | `#FFFFFF` | `#30261F` | Dialoge, Bottom Sheets, Menüs |
+| `ink` | `#2B1F17` | `#F5ECE3` | Haupttext |
+| `inkSecondary` | `#6E5B4D` | `#BFAE9F` | Nebentext, Mengen, inaktive Tabs, Platzhalter, Nebenaktionen |
+| `primary` (Zimt / Karamell) | `#9C4A17` | `#F0A46B` | Akzent, aktive Tabs, Buttons, Links, Fortschritt |
+| `onPrimary` | `#FFFFFF` | `#3A1A06` | Text/Icons auf `primary` |
+| `primarySoft` | `#F6E3D3` | `#4A2E1C` | Icon-Kacheln, Chips, Badge „Heute“, Kreise, Hero-Karte |
+| `onPrimarySoft` | `#7A3810` | `#FFD2AE` | Text/Icons auf `primarySoft` |
+| `herb` (Kräutergrün) | `#2A6E38` | `#8FD49B` | Erfolg: Haken „erledigt“/„abgehakt“, „vorrätig“, „Alles da“, „Gekocht“ |
+| `onHerb` | `#FFFFFF` | `#0B2611` | Text/Icons auf gefülltem `herb` (Wischaktion „Aufgebraucht“) |
+| `herbSoft` | `#E3F0DC` | `#1F3324` | Hinterlegung zu `herb` (Kachel „erledigt“, Leerkarte Kochvorschläge) |
+| `fresh` | `#4FA83D` | `#4FA83D` | Nur Deko, nie Text oder Bedienelement |
+| `leaf` | `#CDEBC0` | `#8FD49B` | Nur Deko |
+| `warning` | `#8C5A00` | `#FFC46B` | MHD-Hinweise (Text und Icon) |
+| `warningSoft` | `#FBEBC8` | `#3A2C12` | Hinterlegung MHD-Badge |
 | `error` | `#B3261E` | `#FFB4AB` | Verbrauchsdatum, Löschen, Fehler, Aufnahme läuft |
 | `onError` | `#FFFFFF` | `#690005` | Text auf gefülltem `error` |
 | `errorSoft` | `#FBE1DE` | `#3B1D1A` | Hinterlegung Verbrauchsdatum-Badge und -Zeile |
-| `line` | `#DDE4DA` | `#2A352E` | Trennlinien, Ränder, Fortschritts-Hintergrund |
-| `scrim` | `#17261C` mit 40 % | `#000000` mit 60 % | Abdunklung hinter Sheets |
+| `line` | `#E8DDD0` | `#3A2F27` | Trennlinien, Ränder, Fortschritts-Hintergrund |
+| `scrim` | `#2B1F17` mit 40 % (`0x662B1F17`) | `#000000` mit 60 % | Abdunklung hinter Sheets |
+| `snackBarBackground` / `snackBarText` / `snackBarAction` | `#2B1F17` / `#F7F1E8` / `#FFD2AE` | `#F5ECE3` / `#1A1411` / `#9C4A17` | SnackBar |
 
-Kontraste (WCAG, nachgerechnet, hell / dunkel): `inkSecondary` auf `background` 5,7 / 8,2, auf `surface`
-6,2 / 7,4 · `primary` auf `background` 4,9 / 10,1, auf `surface` 5,3 / 9,1 · `onPrimary` auf `primary` 5,3 / 9,4 ·
-`onPrimarySoft` auf `primarySoft` 6,4 / 8,4 · `warning` auf `warningSoft` 5,4 / 8,1 · `error` auf `errorSoft`
-5,3 / 9,0 · `onError` auf `error` 6,5 / 7,7 · `ink` überall > 13. `primary` als Text auf `primarySoft` erreicht
-hell nur 4,49, deshalb dort immer `onPrimarySoft`.
+Bedeutung der Farben: **Zimt/Karamell (`primary`) = „Hier kannst du etwas tun“** (Buttons, Links, aktive
+Tabs). **Kräutergrün (`herb`) = „Das ist erledigt bzw. vorhanden“.** Bernstein (`warning`) = MHD prüfen,
+Rot (`error`) = Verbrauchsdatum, Löschen, Fehler. Grün wird nie für Bedienelemente verwendet.
+
+Kontraste (WCAG 2.x, gerundet, hell / dunkel): `ink` auf `background` 14,3 / 15,6, auf `surface` 15,6 / 14,0,
+auf `primarySoft` 12,8 / 10,6 · `inkSecondary` auf `background` 5,7 / 8,5, auf `surface` 6,3 / 7,6, auf
+`surfaceRaised` 6,4 / 6,9 · `primary` auf `background` 5,5 / 8,9, auf `surface` 6,0 / 8,0 · `onPrimary` auf
+`primary` 6,2 / 7,7 · `onPrimarySoft` auf `primarySoft` 7,0 / 8,9 · `herb` auf `surface` 6,1 / 9,4, auf
+`herbSoft` 5,2 / 7,8 · `onHerb` auf `herb` 6,2 / 9,3 · `warning` auf `warningSoft` 5,0 / 8,6 · `error` auf
+`errorSoft` 5,3 / 9,0 · `onError` auf `error` 6,5 / 7,7 · SnackBar-Aktion auf SnackBar 11,5 / 5,3.
+Nicht-Text (≥ 3): `primary` auf `primarySoft` 4,9 / 6,0 (Button und Topf in der Hero-Karte), `herb` auf
+`primarySoft` 5,0 / 7,1 (Blatt), `primary` auf `line` 4,6 / 5,9 (Fortschritt). `primary` als **Text** auf
+`primarySoft` nicht verwenden, dort immer `onPrimarySoft`. Werte bei der Umsetzung einmal mit einem
+Kontrast-Werkzeug gegenprüfen.
 
 `ColorScheme` aus den Tokens bauen (nicht `fromSeed`): `primary/onPrimary`, `primaryContainer` =
 `primarySoft`, `onPrimaryContainer` = `onPrimarySoft`, `secondary` = `warning`, `secondaryContainer` =
-`warningSoft`, `surface` = `surface`, `onSurface` = `ink`, `onSurfaceVariant` = `inkSecondary`,
+`warningSoft`, `tertiary` = `herb`, `onTertiary` = `onHerb`, `tertiaryContainer` = `herbSoft`,
+`onTertiaryContainer` = `herb`, `surface` = `surface`, `onSurface` = `ink`, `onSurfaceVariant` = `inkSecondary`,
 `surfaceContainerLowest…High` = `surface`, `surfaceContainerHighest` = `surfaceRaised`, `outline` = `inkSecondary`,
 `outlineVariant` = `line`, `error/onError/errorContainer` = `error/onError/errorSoft`, `surfaceTint` transparent.
 
@@ -83,16 +99,21 @@ Tab-Leiste (max. 1,2), wie in den Bausteinen der Schwester-App.
 ### 1.5 Abstände, Radien, Schatten
 
 - 4er-Raster: 4, 8, 12, 16, 20, 24, 32. Seitenrand 16, Abschnittstitel 22 vom Rand, zwischen Abschnitten 24.
-- Radien `FoodLogRadius`: `s` 10 (Icon-Kacheln, Mini-Bilder 44), `m` 20 (Karten, Gruppen, Kopfbild),
-  `thumb` 14 (Rezeptbilder 56 in Listen), `l` 28 (Dialoge, Sheets oben), `pill` 999 (Buttons, Chips,
-  Suchfeld, Tab-Leiste, Badges).
-- `shadowCard` hell `BoxShadow(0x1217261C, blur 10, y 2)`, dunkel keiner. `shadowFloating` hell
+- Radien `FoodLogRadius`: `s` 10 (Icon-Kacheln, Mini-Bilder 44), `tile` 12 (Tageszeit-Kacheln 44 auf
+  Heute), `m` 20 (Karten, Gruppen, Kopfbild), `thumb` 14 (Rezeptbilder 56 in Listen, Bild 64 in der
+  Hero-Karte), `xl` 24 (Hero-Karte und Willkommenskarte auf Heute), `l` 28 (Dialoge, Sheets oben), `pill` 999
+  (Buttons, Chips, Suchfeld, Tab-Leiste, Badges).
+- `shadowCard` hell `BoxShadow(0x142B1F17, blur 10, y 2)`, dunkel keiner. `shadowFloating` hell
   `BoxShadow(0x1A000000, blur 16, y 2)`, dunkel `BoxShadow(0x80000000, blur 16, y 2)`. Keine `elevation`.
 - Tap-Flächen mindestens 44 × 44.
 
 ### 1.6 Icons
 
-Material, abgerundete Variante (`Icons.*_rounded`), 24 (in Zeilen 20), Farbe `primary` oder `inkSecondary`, keine Emojis.
+Material, abgerundete Variante (`Icons.*_rounded`), 24 (in Zeilen 20), keine Emojis. Farbe: frei stehend
+`primary` (bedienbar) oder `inkSecondary` (Info); in Kacheln `onPrimarySoft` auf `primarySoft`; Zustand
+„erledigt/vorrätig“ `herb`.
+Neu auf Heute: Mittag `wb_sunny_rounded`, Abend `dark_mode_rounded`, Gericht ohne Bild `restaurant_rounded`,
+Kochvorschläge `eco_rounded`.
 Tabs: Heute `today_rounded`, Rezepte `menu_book_rounded`, Vorrat `kitchen_rounded`, Einkauf
 `shopping_cart_rounded`, Mehr `more_horiz_rounded`. Weitere: Hinzufügen `add_rounded`, Suche/leeren
 `search_rounded`/`cancel_rounded`, Ordner `folder_rounded`/`create_new_folder_rounded`, Grundvorrat
@@ -115,11 +136,11 @@ Unter `lib/widgets/`, gleiche Namen und gleiches Verhalten wie in der Schwester-
   `IndexedStack` erhält Scrollposition und Eingaben je Tab. Erneutes Tippen auf den aktiven Tab scrollt nach oben.
 - 5 Ziele gleich breit: **Heute · Rezepte · Vorrat · Einkauf · Mehr**. Höhe 64, Rand 12, unten
   `max(safeArea.bottom − 12, 12)`, `surface`, `pill`, `shadowFloating`. Aktiv `primary` + Label 800, inaktiv
-  `inkSecondary` + 600, keine Hervorhebungs-Pille. Semantics „Vorrat, Tab 3 von 5“. Querverweise
+  `inkSecondary` + 600, keine Hervorhebungs-Pille (Zimt hell bzw. Karamell dunkel). Semantics „Vorrat, Tab 3 von 5“. Querverweise
   (z. B. „Alle im Vorrat anzeigen“) wechseln den Tab, statt ihn als Seite zu öffnen.
 - Unterseiten per `MaterialPageRoute` (Tab-Leiste dann verdeckt), Kochmodus mit `fullscreenDialog: true`.
-- Unten Innenabstand `tabContentBottomPadding`; SnackBars schweben (`SnackBarBehavior.floating`, Radius 16;
-  hell `ink`/`background`, Aktion `#9FE3B8`; dunkel `#E5EEE7`/`#0F1612`, Aktion `#1E7A47`).
+- Unten Innenabstand `tabContentBottomPadding`; SnackBars schweben (`SnackBarBehavior.floating`, Radius 16,
+  Farben `snackBarBackground`/`snackBarText`/`snackBarAction` aus 1.1).
 
 ### 2.2 Große Titel, Navigationsleiste, Suche
 
@@ -133,7 +154,8 @@ Unter `lib/widgets/`, gleiche Namen und gleiches Verhalten wie in der Schwester-
 
 - `SurfaceGroup`: Karte `surface`, Radius 20, `shadowCard`, Rand 16, Trennlinie `line` (Einzug 60 mit
   Icon-Kachel, sonst 16). `GroupSectionTitle` 15/800 `inkSecondary`, 22/24/22/8.
-- `GroupRow`: Mindesthöhe 60, Innenabstand 12/16, Anfang = `IconTile` (32, `primarySoft`/`primary`) bzw.
+- `GroupRow`: Mindesthöhe 60, Innenabstand 12/16, Anfang = `IconTile` (32, Radius 10, `primarySoft` mit Icon
+  20 `onPrimarySoft`; Variante `IconTileTone.herb`: `herbSoft`/`herb`; Parameter `size` für 36 und 44) bzw.
   Bild, Titel `titleMedium`, Untertitel `bodyMedium` `inkSecondary`, Chevron 20 `inkSecondary` 50 %.
 - **Rezeptzeile:** Bild 56 (`thumb` 14; ohne Bild `primarySoft` mit `menu_book_rounded` 24 `onPrimarySoft`),
   Titel max. 2 Zeilen, Metazeile `labelMedium` „30 Min. · 4 Portionen“, Favorit als `favorite_rounded` 14.
@@ -145,8 +167,11 @@ Unter `lib/widgets/`, gleiche Namen und gleiches Verhalten wie in der Schwester-
 | Art | Gestaltung | Einsatz |
 |---|---|---|
 | Primär | `FilledButton`, Höhe 50, `pill`, `primary`/`onPrimary`, `labelLarge` | Hauptaktion: „Kochmodus starten“, leere Zustände, „Zutaten der Woche …“ |
-| Tonal | `tonalButtonStyle`: Höhe 44, `primarySoft`/`onPrimarySoft`, 15/700 | Nebenaktionen („Kochmodus starten“ auf Heute, „Timer 10:00“, „Zurück“ im Kochmodus) |
-| Text | `TextButton` `primary` 17/600 | „Abbrechen“, „Gekocht“, „Ausblenden“ |
+| Primär klein | `FilledButton`, Höhe 44, `pill`, `primary`/`onPrimary`, 17/700, Icon 20 | Hero-Karte auf Heute („Gericht planen“, „Kochmodus starten“ …) |
+| Tonal | `tonalButtonStyle`: Höhe 44, `primarySoft`/`onPrimarySoft`, 15/700 | Nebenaktionen („Kochmodus starten“ im Essensplan, „Timer 10:00“, „Zurück“ im Kochmodus, „Rezept anlegen“ in Leerkarten) |
+| Tonal kompakt | `tonalButtonStyle(compact: true)`: sichtbar Höhe 36, Tap-Fläche 44, Innenabstand 12, Icon 18 + Text 15/700 | „Planen“ in leeren Mahlzeitzeilen auf Heute |
+| Text | `TextButton` `primary` 17/600 | „Abbrechen“, „Gekocht“ |
+| Text dezent | `TextButton` `inkSecondary` 15/700 | Nebenaktionen, die nicht auffallen sollen: „Ausblenden“ |
 | Destruktiv | `destructiveButtonStyle`: `error`/`onError` | „Löschen“, „Verwerfen“, „Ersetzen“, „Alle löschen“ |
 
 Kein `OutlinedButton`. Haptik: `selectionClick` beim Abhaken, `lightImpact` beim Speichern.
@@ -179,40 +204,166 @@ Kein `OutlinedButton`. Haptik: `selectionClick` beim Abhaken, `lightImpact` beim
 
 ### 2.7 Leere Zustände
 
-`EmptyState`: Kreis 120 `primarySoft` mit Icon 56 `primary`, 24 Abstand, Titel `headlineSmall`, Text
+`EmptyState`: Kreis 120 `primarySoft` mit Icon 56 `onPrimarySoft`, 24 Abstand, Titel `headlineSmall`, Text
 `bodyLarge` `inkSecondary` (max. Breite 320, höchstens 2 Sätze), darunter optional Primär-Button.
+
+`EmptyCard` (neu, `empty_card.dart`, für leere Abschnitte innerhalb einer Seite, z. B. auf Heute): Karte wie
+`SurfaceGroup`, Innenabstand 16, Zeile mit `IconTile` 44 (Radius 12) und Text `bodyMedium` `inkSecondary`
+(Abstand 12), darunter optional (12 Abstand, Einzug 56) Tonal-Button; alternativ als letzte Zeile eine
+`GroupLinkRow`. Ein Abschnitt zeigt nie nur einen grauen Satz ohne Fläche.
 Keine Treffer: `search_rounded` 48 `inkSecondary` 40 %, „Keine Treffer für „…“.“ Ladefehler: `LoadErrorState`.
 
 ## 3. Screens
 
 ### 3.1 Heute
 
-Großer Titel „Heute“, darunter „Mittwoch, 10. Dezember“ (`bodyMedium` `inkSecondary`, Einzug 20), rechts
-`calendar_month_rounded` („Wochenplan“) → 3.2. Abschnitte in dieser Reihenfolge:
+**Kopf:** Großer Titel „Heute“, darunter das Datum „Donnerstag, 11. Dezember“ (`GermanDates.fullDay`,
+`bodyMedium` `inkSecondary`, Einzug 20, darf umbrechen). Rechts in der Leiste der Wochenplan-Button: Kreis 36
+`primarySoft` mit `calendar_month_rounded` 20 `onPrimarySoft`, Tap-Fläche 44, Tooltip/Label „Wochenplan“ → 3.2.
+Datum und Gruß werden beim Aufbau und bei jeder Rückkehr in die App (`AppLifecycleState.resumed`) neu berechnet.
 
-1. **Erste Schritte** (eigene Karte, `primarySoft`-Kopfzeile mit Titel „Erste Schritte“ und „2 von 3“):
-   drei Zeilen mit Haken (`radio_button_unchecked_rounded` / `check_circle_rounded` `primary`):
-   „Erstes Rezept anlegen“, „Vorrat erfassen“, „Etwas auf die Einkaufsliste setzen“. Tippen auf eine offene
-   Zeile öffnet den passenden Editor. Fußzeile Text-Button „Ausblenden“ (ohne Rückfrage, dauerhaft). Sind
-   alle erledigt, zeigt die Karte einmal „Alles bereit. Viel Freude beim Kochen!“ und fehlt ab dem nächsten Öffnen.
-2. **Heute geplant:** Gruppe mit Zeilen **Mittag** und **Abend**. Zeile: Mini-Bild 44 (`s`), oben Tageszeit
-   `labelMedium` `inkSecondary`, darunter Titel `titleMedium`, rechts „4 Port.“. Tippen → Rezeptdetail mit
-   geplanten Portionen. Unter einer Rezeptzeile (noch nicht gekocht) eine Aktionszeile, Einzug 72:
-   Tonal-Button „Kochmodus starten“ (`play_arrow_rounded`) und Text-Button „Gekocht“ (→ Vorratsabzug 3.2).
-   Freitext (Variante A): Titel kursiv, kein Bild, keine Aktionszeile und kein Chevron; „Gekocht“ steht als
-   Text-Button rechts in der Zeile (VoiceOver „Nudelsalat gekocht“). Ab großer Schrift (`useStackedLayout`)
-   stattdessen Aktionszeile, Einzug 72, mit Tonal-Button „Gekocht“ (`check_rounded`). Gekocht: `check_circle_rounded` statt Bild, Titel
-   `inkSecondary`, Untertitel „Gekocht“, keine Aktionszeile. Leer: „Noch nichts geplant“ `inkSecondary`,
-   rechts `add_rounded` (Label „Mittag heute planen“) → Sheet „Rezept wählen“ für heute.
-   Letzte Zeile der Gruppe: `calendar_month_rounded` „Wochenplan“, Untertitel „5 von 14 Mahlzeiten geplant“ → 3.2.
-3. **Läuft bald ab:** bis 5 Vorratszeilen (Darstellung 3.5), Reihenfolge wie `ShelfLife.expiringSoon`.
-   Link-Zeile „Alle im Vorrat anzeigen“ → Tab Vorrat. Leer: Abschnitt ausblenden.
-4. **Was kann ich heute kochen?** bis 3 Rezeptzeilen, Metazeile „Alles da“ (`primary`) bzw. „Fehlt: Sahne“.
-   Link-Zeile „Alle anzeigen“ → Unterseite „Was kann ich kochen?“ mit Abschnitten „Alles da“ und
-   „Fast alles da“ (bis 2 fehlende Zutaten), je Zeile Tonal-Button „Fehlendes auf die Einkaufsliste“.
-   Leer: Fußzeile „Mit deinem Vorrat passt gerade kein Rezept.“
-5. **Einkaufsliste:** Zeile `shopping_cart_rounded` „12 Artikel offen“, Untertitel die ersten 3 Namen
-   („Milch, Eier, Butter …“) → Tab Einkauf. Leer: „Die Einkaufsliste ist leer.“
+Abschnitte in dieser Reihenfolge:
+
+0. **Kopfkarte** (genau eine): entweder Willkommenskarte (3.1.1) oder Hero-Karte (3.1.2), nie beide.
+1. **Heute geplant** (3.1.3)
+2. **Läuft bald ab** (3.1.4)
+3. **Was kann ich heute kochen?** (3.1.5)
+4. **Einkaufsliste** (3.1.6)
+
+#### 3.1.0 Gruß nach Tageszeit
+
+Reine Funktion `Greeting.forTime(DateTime)` in `lib/domain/greeting.dart` (mit Unit-Tests an allen Grenzen):
+
+| Uhrzeit | Gruß |
+|---|---|
+| 05:00–10:59 | „Guten Morgen“ |
+| 11:00–16:59 | „Guten Tag“ |
+| 17:00–04:59 | „Guten Abend“ |
+
+Der Gruß steht nur einmal auf dem Screen: als erste Zeile der Kopfkarte (`labelMedium` `onPrimarySoft` in der
+Hero-Karte bzw. `inkSecondary` in der Willkommenskarte), nicht in der Datumszeile.
+
+#### Welche Kopfkarte?
+
+| Bedingung | Kopfkarte |
+|---|---|
+| Erste Schritte nicht ausgeblendet **und** (nicht abgeschlossen **oder** in dieser Sitzung gerade abgeschlossen) | Willkommenskarte |
+| sonst (ausgeblendet oder in einer früheren Sitzung abgeschlossen) | Hero-Karte |
+
+Die Bedingung entspricht der bisherigen Anzeige von „Erste Schritte“ (`gettingStartedHidden`,
+`gettingStartedCompleted`, „Alles bereit“ einmal pro Sitzung). Wird die Willkommenskarte über „Ausblenden“
+geschlossen, erscheint an derselben Stelle sofort die Hero-Karte (Überblendung 250 ms; bei „Bewegung
+reduzieren“ ohne Animation). Begründung: Beide Karten fordern zum Loslegen auf. Zwei große Karten übereinander
+würden doppelt dasselbe sagen und „Heute geplant“ unter den sichtbaren Bereich schieben.
+
+#### Illustration „Kochtopf“
+
+Eigene Zeichnung, kein Asset, kein Paket: `CookingPotIllustration` (`lib/widgets/cooking_pot_illustration.dart`,
+`CustomPainter`, quadratisch, Größe als Parameter, 88 in der Hero-Karte, 64 in der Willkommenskarte). Maße
+bezogen auf eine 88er-Zeichenfläche, beim Zeichnen skaliert:
+
+- **Topfkörper:** abgerundetes Rechteck x 16–72, y 40–76, Radien oben 4, unten 16, Farbe `primary`.
+- **Rand:** abgerundetes Rechteck x 11–77, y 34–42, Radius 4, Farbe `primary`.
+- **Griffe:** links x 5–13 und rechts x 75–83, je y 46–53, Radius 3, Farbe `primary`.
+- **Glanz:** abgerundetes Rechteck x 22–27, y 47–68, Radius 3, `onPrimary` mit 25 % Deckkraft.
+- **Dampf:** drei senkrechte Wellenlinien bei x 32, 44, 56 von y 28 nach y 8 (je zwei Bögen, Ausschlag ±3),
+  Strich 3,5, runde Enden, `primary` mit 55 % Deckkraft.
+- **Blatt:** spitz zulaufende Blattform (zwei quadratische Bézierkurven) mit Mittelpunkt (70, 32), Länge 22,
+  Breite 11, um −35° gedreht, Farbe `herb`; Mittelrippe als Linie 1,5 in `herbSoft`.
+- Statisch, keine Animation. Für VoiceOver ausgeblendet (`ExcludeSemantics`). Farben ausschließlich aus
+  `FoodLogColors`, dadurch automatisch hell/dunkel.
+
+#### 3.1.1 Willkommenskarte (ersetzt „Erste Schritte“)
+
+Rand 16 (oben 12), Fläche `surface`, Radius `xl` 24, `shadowCard`, Innenabstand 20.
+
+- **Kopf:** links Spalte mit Gruß (`labelMedium` `inkSecondary`), Titel „Willkommen in deiner Küche“
+  (`headlineSmall` 22/800 `ink`, Semantics-Überschrift) und Text „Drei kleine Schritte, dann weiß FoodLog, was du
+  kochen kannst.“ (`bodyMedium` `inkSecondary`, 4 Abstand). Rechts (Abstand 12) `CookingPotIllustration` 64.
+  Ab Textgröße > 1,35 steht die Illustration über dem Text (linksbündig).
+- **Fortschritt** (16 darunter): drei Segmente in einer Zeile, je gleich breit, Höhe 6, `pill`, Abstand 6;
+  erledigt `herb`, offen `line`. Rechts (Abstand 12) „1 von 3“ (`labelMedium` `inkSecondary`). Semantics der
+  ganzen Zeile: „1 von 3 Schritten erledigt“.
+- **Schritte** (12 darunter, Trennlinie `line` mit Einzug 48 zwischen den Zeilen, Mindesthöhe 56):
+  `IconTile` 36 + Text `titleMedium` + Chevron. Offen: Kachel `primarySoft` mit `menu_book_rounded` „Erstes
+  Rezept anlegen“ (→ Rezepteditor), `kitchen_rounded` „Vorrat erfassen“ (→ Vorratseditor),
+  `shopping_cart_rounded` „Etwas auf die Einkaufsliste setzen“ (→ Tab Einkauf). Erledigt: Kachel `herbSoft` mit
+  `check_rounded` `herb`, Text `inkSecondary`, Untertitel „Erledigt“, kein Chevron, nicht tippbar. Semantics wie
+  bisher (`checked`, offene Schritte als Button).
+- **Fuß:** Trennlinie, rechts Text-Button dezent „Ausblenden“ (ohne Rückfrage, dauerhaft).
+- **Alles erledigt** (einmal, in der Sitzung des Abschließens): statt Fortschritt und Schritten nur der Kopf mit
+  Titel „Alles bereit“ und Text „Viel Freude beim Kochen!“; Fuß unverändert. Ab dem nächsten Öffnen Hero-Karte.
+
+#### 3.1.2 Hero-Karte „Was kochen wir heute?“
+
+Rand 16 (oben 12), Fläche `primarySoft`, Radius `xl` 24, kein Schatten (auch hell), Innenabstand 20. Alle Texte
+in `onPrimarySoft`. Aufbau: links eine Textspalte (erste Zeile Gruß `labelMedium`, darunter Titel
+`headlineSmall` 22/800, darunter Untertitel `bodyMedium`, 4 Abstand), rechts (Abstand 12) Illustration 88 bzw.
+Rezeptbild; darunter (16 Abstand) die Buttons in einer Zeile (Abstand 8, ab Textgröße > 1,35 untereinander und
+volle Breite). Ab Textgröße > 1,35 steht auch Illustration/Bild über dem Text.
+
+**Zielmahlzeit:** vor 14:00 Uhr **Mittag**, sofern Mittag noch nicht gekocht ist, sonst **Abend**. Ab 14:00 Uhr
+immer **Abend** (ein ungekochtes Mittagessen bleibt dann nur in „Heute geplant“ sichtbar). Reine Funktion
+`HeroMeal.select(now, entries)` in `lib/domain/`, mit Unit-Tests (13:59/14:00, Mittag gekocht, Freitext, leer).
+
+| Zustand | Titel | Untertitel | Rechts | Buttons | Tippen auf Karte |
+|---|---|---|---|---|---|
+| **H1** Zielmahlzeit leer, Rezepte vorhanden | „Was kochen wir heute?“ | „Mittag ist noch frei.“ / „Abend ist noch frei.“ | Kochtopf 88 | Primär klein „Gericht planen“ (`add_rounded`) → Sheet „Rezept wählen“ für heute und die Zielmahlzeit | – |
+| **H2** Zielmahlzeit leer, noch keine Rezepte | „Was kochen wir heute?“ | „Leg dein erstes Rezept an, dann kannst du es hier planen.“ | Kochtopf 88 | Primär klein „Rezept anlegen“ (`add_rounded`) → Rezepteditor | – |
+| **H3** Rezept geplant, nicht gekocht | Rezepttitel (max. 2 Zeilen) | „Abend · 4 Portionen“ | Rezeptbild 64 (`thumb` 14); ohne Bild Kochtopf 88 | Primär klein „Kochmodus starten“ (`play_arrow_rounded`) + Text-Button „Gekocht“ (`primary`, → Vorratsabzug 3.2) | Rezeptdetail mit geplanten Portionen; langes Drücken = Aktions-Sheet wie im Essensplan |
+| **H4** Freitext geplant, nicht gekocht | Freitext kursiv | „Abend“ | Kochtopf 88 | Primär klein „Gekocht“ (`check_rounded`) | Aktions-Sheet |
+| **H5** Zielmahlzeit gekocht (Abend gekocht) | „Für heute ist gekocht.“ | „Lust, schon für morgen zu planen?“ | Kochtopf 88 | Primär klein „Morgen planen“ (`calendar_month_rounded`) → Essensplan (3.2) | – |
+
+Button „Primär klein“: Fläche `primary`, Text/Icon `onPrimary` (siehe 2.4). Semantics: Karte als Gruppe;
+Gruß und Titel als eine Überschrift („Guten Abend. Was kochen wir heute?“), H3 zusätzlich „Abend, Gemüsecurry,
+4 Portionen“; Buttons einzeln erreichbar; `customSemanticsActions` wie bei Planzeilen.
+
+#### 3.1.3 Heute geplant
+
+`GroupSectionTitle` „Heute geplant“, Gruppe mit Zeilen **Mittag** und **Abend**, Trennlinien-Einzug 72.
+
+- **Leer:** links Kachel 44 (Radius `tile` 12) `primarySoft` mit `wb_sunny_rounded` (Mittag) bzw.
+  `dark_mode_rounded` (Abend) 22 `onPrimarySoft`. Oben Tageszeit (`labelMedium` `inkSecondary`), darunter
+  „Noch frei“ (`titleMedium` `inkSecondary`). Rechts Tonal kompakt „Planen“ (`add_rounded`, Label „Mittag heute
+  planen“) → Sheet „Rezept wählen“ für heute. Ganze Zeile tippbar. VoiceOver „Mittag, nichts geplant“.
+- **Rezept:** Mini-Bild 44 (`s`); ohne Bild Kachel 44 `primarySoft` mit `restaurant_rounded` `onPrimarySoft`.
+  Oben Tageszeit `labelMedium` `inkSecondary`, darunter Titel `titleMedium`, rechts „4 Port.“. Tippen →
+  Rezeptdetail mit geplanten Portionen. Aktionszeile (Einzug 72: Tonal „Kochmodus starten“, Text „Gekocht“)
+  **nur, wenn diese Mahlzeit nicht gerade die Zielmahlzeit der Hero-Karte ist** – sonst stünden dieselben Buttons
+  doppelt untereinander. Bei sichtbarer Willkommenskarte gibt es keine Hero-Karte, dann haben alle offenen
+  Rezeptzeilen ihre Aktionszeile.
+- **Freitext:** Titel kursiv, Kachel 44 `primarySoft` mit `restaurant_rounded`, kein Chevron; „Gekocht“ als
+  Text-Button rechts (VoiceOver „Nudelsalat gekocht“), ab großer Schrift als Aktionszeile mit Tonal „Gekocht“
+  (`check_rounded`). Entfällt ebenfalls, wenn die Mahlzeit Zielmahlzeit der Hero-Karte ist.
+- **Gekocht:** Kachel 44 `herbSoft` mit `check_rounded` `herb`, Titel `inkSecondary`, Untertitel „Gekocht“, keine
+  Aktionszeile.
+- **Letzte Zeile:** `IconTile` 32 `calendar_month_rounded` „Wochenplan“, Untertitel „5 von 14 Mahlzeiten
+  geplant“ → 3.2.
+
+#### 3.1.4 Läuft bald ab
+
+Bis 5 Vorratszeilen (Darstellung 3.5), Reihenfolge wie `ShelfLife.expiringSoon`. Link-Zeile „Alle im Vorrat
+anzeigen“ → Tab Vorrat. Leer: Abschnitt ausblenden.
+
+#### 3.1.5 Was kann ich heute kochen?
+
+Bis 3 Rezeptzeilen, Metazeile „Alles da“ (`herb`) bzw. „Fehlt: Sahne“ (`inkSecondary`). Link-Zeile „Alle
+anzeigen“ → Unterseite „Was kann ich kochen?“ mit Abschnitten „Alles da“ und „Fast alles da“ (bis 2 fehlende
+Zutaten), je Zeile Tonal-Button „Fehlendes auf die Einkaufsliste“.
+
+Leer immer als `EmptyCard` mit `IconTile` 44 `IconTileTone.herb` (`eco_rounded`):
+
+| Fall | Text | Aktion |
+|---|---|---|
+| Noch keine Rezepte | „Leg deine Lieblingsrezepte an – dann zeigt dir FoodLog hier, was du mit deinem Vorrat kochen kannst.“ | keine (die Kopfkarte bietet „Rezept anlegen“ bereits an) |
+| Rezepte, aber kein Vorrat | „Erfasse deinen Vorrat, dann siehst du hier, was du kochen kannst.“ | Link-Zeile „Zum Vorrat“ → Tab Vorrat; entfällt, solange die Willkommenskarte sichtbar ist |
+| Rezepte und Vorrat, kein Treffer | „Mit deinem Vorrat passt gerade kein Rezept.“ | Link-Zeile „Was fehlt?“ → Unterseite „Was kann ich kochen?“ (Abschnitt „Fast alles da“) |
+
+#### 3.1.6 Einkaufsliste
+
+Zeile mit `IconTile` 32 `shopping_cart_rounded`: „12 Artikel offen“, Untertitel die ersten 3 Namen („Milch,
+Eier, Butter …“) → Tab Einkauf. Leer: Titel „Nichts zu besorgen“, Untertitel „Tippe, um etwas aufzuschreiben.“
+→ Tab Einkauf.
 
 ### 3.2 Essensplan (Unterseite)
 
@@ -229,7 +380,7 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
   - leer: „Mittag“ `inkSecondary`, rechts `add_rounded` `primary` (Label „Mittag am Montag planen“) →
     Aktions-Sheet „Rezept wählen“ / „Freitext eingeben“.
   - Rezept: Mini-Bild 44, Tageszeit klein über Titel, rechts „4 Port.“. Tippen → Rezeptdetail.
-  - Freitext kursiv ohne Bild; gekocht: `check_circle_rounded` `primary`, Titel `inkSecondary`.
+  - Freitext kursiv ohne Bild; gekocht: `check_circle_rounded` `herb`, Titel `inkSecondary`.
 - Aktionen (langes Drücken): „Rezept öffnen“, „Gekocht“, „Portionen ändern“, „Verschieben …“, „Löschen“
   (rot). Wischen löscht mit Rückgängig.
 - **Rezept wählen** (Editor-Sheet): Suchfeld mit Fokus, Rezeptzeilen; nach Auswahl Zeile „Portionen“ mit
@@ -271,7 +422,7 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
   „Mengen umgerechnet“ + Text-Button „Zurücksetzen“.
 - **Zutaten:** je Zwischenüberschrift ein `GroupSectionTitle` (ohne: „Zutaten“) und eine Gruppe. Zeile: Menge
   in fester Spalte (30 %, `titleMedium`), Name `bodyLarge`, rechts Vorratsstatus: `check_circle_rounded`
-  `primary` „vorrätig“, `error_outline_rounded` `warning` „zu wenig“, `radio_button_unchecked_rounded`
+  `herb` „vorrätig“, `error_outline_rounded` `warning` „zu wenig“, `radio_button_unchecked_rounded`
   `inkSecondary` „fehlt“, `help_outline_rounded` `inkSecondary` „bitte prüfen“ (Text als Semantics).
   Darunter Link-Zeile „Fehlendes auf die Einkaufsliste“ → Vorschau-Sheet wie Wochenzutaten.
 - **Zubereitung:** nummerierte Schritte in einer Gruppe, Nummer im Kreis 28 `primarySoft`/`onPrimarySoft`
@@ -295,7 +446,7 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
   ausblenden): „Nicht mehr verzehren“, „Bald verbrauchen“, „Vorrat“ (A–Z), „Immer im Haus – aufgebraucht“.
 - **Zeile:** Name `titleMedium` (Grundvorrat mit `push_pin_rounded` 14 `inkSecondary` davor), Untertitel
   Menge und Lagerort („500 g · Kühlschrank“), rechts Status-Badge (Abschnitt 4).
-- Wischen von links: „Aufgebraucht“ (`primary`). Grundvorrat: Menge 0 und automatisch auf die Einkaufsliste,
+- Wischen von links: „Aufgebraucht“ (Fläche `herb`, Icon `check_rounded` und Text in `onHerb`). Grundvorrat: Menge 0 und automatisch auf die Einkaufsliste,
   SnackBar „Auf die Einkaufsliste gesetzt“ + „Rückgängig“. Wischen von rechts: Löschen.
 - **Vorratseintrag** (Editor-Sheet, Pflicht: Name): Name; Menge + Einheit; `SegmentedButton` „Haltbarkeit“
   **Verbrauchsdatum | MHD | Keins** (Vorschlag aus der Abteilung); Datumszeile; Fußzeile je Auswahl
@@ -313,7 +464,7 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
   Kühlregal · Fleisch & Fisch · Tiefkühl · Vorratsschrank · Gewürze & Backzutaten · Getränke ·
   Drogerie & Haushalt · Sonstiges (`Department`). Unbekanntes → „Sonstiges“.
 - **Zeile** (Höhe ≥ 52): links Haken-Kreis 24 in Tap-Fläche 44, Name `bodyLarge`, Menge rechts `labelMedium`
-  `inkSecondary`. Abgehakt: `check_circle_rounded` `primary`, Text `inkSecondary` durchgestrichen, nach 1 s
+  `inkSecondary`. Abgehakt: `check_circle_rounded` `herb`, Text `inkSecondary` durchgestrichen, nach 1 s
   in den einklappbaren Abschnitt „Erledigt (n)“. Aktionen: „Bearbeiten“, „Abteilung ändern“, „Löschen“.
 - „Immer im Haus – fehlt“ (vor „Erledigt“): Grundvorrat mit Menge 0, Tonal-Button „Hinzufügen“. „Erledigte
   entfernen“ → Sheet „In den Vorrat übernehmen“ (frische Abteilungen fragen nach dem Datum) / „Nur entfernen“.
@@ -392,10 +543,30 @@ keine Anschrift. **Datenschutzerklärung** (`lib/app/privacy_policy.dart`, `Priv
 Schwester-App, Seite `privacy_policy_page.dart`): Text wortgleich mit `AppStore/Datenschutzerklaerung.md`;
 letzter Abschnitt „Kontakt“ mit `LegalInfo.email`.
 
+### 3.9 Farbeinsatz in allen Screens (Übersicht)
+
+Alle Screens verwenden ausschließlich Tokens; mit dem Tausch der Werte in `foodlog_colors.dart` sind sie
+automatisch umgestellt. Zusätzlich gilt:
+
+| Bereich | Vorgabe |
+|---|---|
+| Tab-Leiste | `surface`, aktiv `primary` + Label 800, inaktiv `inkSecondary` + 600 (unverändert, nur neue Werte) |
+| Große Titel, Navigationsleiste | Hintergrund `background`, Zurück/Icons/Text-Aktionen `primary` |
+| Listen und Gruppen | `IconTile` überall `primarySoft`/`onPrimarySoft` (bisher Icon in `primary`); Chevron `inkSecondary` 50 %; Link-Zeilen `primary` |
+| Erledigt / vorhanden | `herb`: abgehakte Einkaufsartikel, „vorrätig“ im Rezeptdetail, „Alles da“, „Gekocht“ im Essensplan und auf Heute, erledigte Schritte der Willkommenskarte, Wischaktion „Aufgebraucht“ (`herb`/`onHerb`) |
+| Auswahl (Steuerelemente) | bleibt `primary`: Auswahlhaken `check_rounded` in Sheets und Einstellungen, Checkboxen in „Zutaten der Woche“ und „Aus dem Vorrat abziehen“, Schalter, gewählte Chips |
+| Kochmodus | Hintergrund `background`, Fortschritt `primary` auf `line`, Timer-Pillen `primarySoft`/`onPrimarySoft`, abgelaufen `error`/`onError`, „Weiter“ primär, „Zurück“ tonal |
+| Mehr, Einstellungen, Backup | Zeilen mit `IconTile` (`primarySoft`/`onPrimarySoft`), Hinweise `inkSecondary` |
+| Leere Zustände | `EmptyState` mit Kreis `primarySoft` und Icon `onPrimarySoft`; auf Heute `EmptyCard` (2.7) |
+| Badges | siehe Abschnitt 4; Badge „Heute“ im Essensplan `primarySoft`/`onPrimarySoft` |
+| Fehler, Löschen | `error`/`onError`/`errorSoft` (Werte unverändert) |
+| SnackBar, Scrim, Schatten | Tokens aus 1.1 und 1.5 |
+
 ## 4. Haltbarkeit und Statusfarben
 
 Verbrauchsdatum ist **streng** (rot, nach Ablauf nicht mehr essen, zählt nicht als vorrätig), MHD ist
-**mild** (orange, „prüfen“). Die Kurzform „Verbr.“ bzw. „MHD“ steht immer im Badge, damit der Unterschied
+**mild** (Bernstein, „prüfen“). Bernstein (`warning`) ist bewusst gelblicher als der Zimt-Akzent, damit Hinweise
+nicht wie Bedienelemente aussehen. Die Kurzform „Verbr.“ bzw. „MHD“ steht immer im Badge, damit der Unterschied
 ohne Farbe erkennbar ist. Badge (`status_badge.dart`): `labelSmall`, Innenabstand 3/8, `pill`.
 
 | Zustand (`ExpiryLevel`) | Badge-Text | Farben | Zusatz |
@@ -428,7 +599,7 @@ Quelle: `assets/icon/foodlog_icon.png` (1024 × 1024, RGB ohne Alphakanal).
 ## 6. Startbildschirm
 
 Kein Logo, kein Text, nur die Hintergrundfarbe des ersten Screens: Farb-Asset `LaunchBackground` („Any“
-`#F3F6EF`, „Dark“ `#0F1612`) in `LaunchScreen.storyboard`, `LaunchImage` entfernen.
+`#F7F1E8`, „Dark“ `#1A1411`) in `LaunchScreen.storyboard`, `LaunchImage` entfernen.
 
 ## 7. Barrierefreiheit (Prüfliste)
 
@@ -437,13 +608,15 @@ Kein Logo, kein Text, nur die Hintergrundfarbe des ersten Screens: Farb-Asset `L
   rechtem Zusatz (Menge, Badge, Portionen) untereinander, Aktionszeilen und Kochmodus-Buttons ebenfalls.
 - Tap-Flächen ≥ 44 × 44 (auch Haken, Stepper, Mikrofon). „Bewegung reduzieren“
   (`MediaQuery.disableAnimations`): Wischen und Abhaken nur überblenden.
-- VoiceOver: Deko `ExcludeSemantics`; Wisch-/Halteaktionen auch als `customSemanticsActions`. Beispiele: „Milch, 2 Liter, nicht erledigt“ (Hinweis „Doppeltippen zum
+- VoiceOver: Deko `ExcludeSemantics` (auch Kochtopf-Illustration und Fortschritts-Segmente); Wisch-/Halteaktionen auch als `customSemanticsActions`. Beispiele: „Milch, 2 Liter, nicht erledigt“ (Hinweis „Doppeltippen zum
   Abhaken“) · „Hackfleisch, 500 Gramm, Verbrauchsdatum überschritten, nicht mehr verzehren“ · „Montag,
   Mittag, Gemüsecurry, 4 Portionen“ bzw. „Montag, Mittag, nicht geplant“ · Stepper „Ergibt, 4 Portionen“
   (adjustable, „Erhöhen“/„Verringern“) · Kochmodus: Schrittwechsel kündigt den neuen Text an.
 
 ## 8. Abnahme
 
-Prüfung in Hell und Dunkel, mit normaler und größter Schrift: Heute (neu und gefüllt), Essensplan mit allen
+Prüfung in Hell und Dunkel, mit normaler und größter Schrift: Heute (Willkommenskarte offen, teilweise erledigt
+und „Alles bereit“; Hero-Karte in den Zuständen H1–H5; Gruß zu allen drei Tageszeiten; leere Kochvorschläge in
+allen drei Fällen), Essensplan mit allen
 Sheets, Rezepte/Ordner/Detail/Editor, Vorrat mit allen Badges, Einkauf mit Mikrofon, Kochmodus mit Timern,
 Mehr/Einstellungen/Backup/Datenschutzerklärung, App-Icon (hell, dunkel, getönt), Startbildschirm.
