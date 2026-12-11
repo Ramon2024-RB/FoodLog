@@ -6,8 +6,11 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
 
 ## Funktionen
 
-- **Heute**: Erste Schritte, heute geplante Mahlzeiten mit Kochmodus und
-  „Gekocht“, bald ablaufender Vorrat, Kochvorschläge und offene Einkäufe.
+- **Heute**: Gruß nach Tageszeit und oben genau eine Kopfkarte – zum Start
+  die Willkommenskarte mit drei ersten Schritten, danach „Was kochen wir
+  heute?“ mit der nächsten Mahlzeit (planen, Kochmodus starten oder als
+  gekocht markieren). Darunter heute geplante Mahlzeiten, bald ablaufender
+  Vorrat, Kochvorschläge und offene Einkäufe.
 - **Rezepte** mit Zutaten (auch mit Zwischenüberschriften), Zubereitungs-
   schritten, Titel- und Schrittfotos, Ordnern (auch verschachtelt), Favoriten
   und Suche. „Ergibt“ in Portionen, Stück oder Kuchen; Mengen werden

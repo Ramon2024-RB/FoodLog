@@ -7,8 +7,12 @@ import '../../app/theme/foodlog_colors.dart';
 import '../../data/models/meal_plan_entry.dart';
 import '../../data/models/recipe.dart';
 import '../../domain/german_dates.dart';
+import '../../domain/greeting.dart';
+import '../../domain/hero_meal.dart';
 import '../../domain/home_overview.dart';
 import '../../domain/shelf_life.dart';
+import '../../widgets/buttons.dart';
+import '../../widgets/empty_card.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/large_title_scaffold.dart';
 import '../../widgets/surface_group.dart';
@@ -22,10 +26,11 @@ import '../pantry/pantry_actions.dart';
 import '../pantry/pantry_editor_sheet.dart';
 import '../pantry/pantry_row.dart';
 import '../recipes/recipe_editor_sheet.dart';
-import 'getting_started_card.dart';
+import 'today_hero_card.dart';
+import 'welcome_card.dart';
 
-/// Tab „Heute“: Erste Schritte, heutige Mahlzeiten, bald Ablaufendes,
-/// Kochvorschläge und Einkaufsliste.
+/// Tab „Heute“: Kopfkarte (Willkommen oder „Was kochen wir heute?“),
+/// heutige Mahlzeiten, bald Ablaufendes, Kochvorschläge und Einkaufsliste.
 class TodayPage extends StatefulWidget {
   const TodayPage({super.key, required this.scrollController});
 
@@ -36,6 +41,9 @@ class TodayPage extends StatefulWidget {
 }
 
 class _TodayPageState extends State<TodayPage> with DataPage {
+  /// Zeitpunkt des letzten Ladens; Datum, Gruß und Zielmahlzeit werden beim
+  /// Laden und bei jeder Rückkehr in die App neu berechnet.
+  DateTime _now = DateTime.now();
   HomeOverview? _overview;
   Map<String, Recipe> _recipes = {};
   Map<String, RecipePhoto> _covers = {};
@@ -50,7 +58,7 @@ class _TodayPageState extends State<TodayPage> with DataPage {
 
   @override
   void readData() {
-    final now = DateTime.now();
+    final now = _now = DateTime.now();
     final today = ShelfLife.dateOnly(now);
     final recipes = stores.recipes.getRecipes();
     final pantry = stores.pantry.getItems();
@@ -90,10 +98,10 @@ class _TodayPageState extends State<TodayPage> with DataPage {
       title: 'Heute',
       controller: widget.scrollController,
       actions: [
-        IconButton(
-          tooltip: 'Wochenplan',
+        CircleStepButton(
+          icon: Icons.calendar_month_rounded,
+          label: 'Wochenplan',
           onPressed: () => openMealPlanner(context),
-          icon: const Icon(Icons.calendar_month_rounded),
         ),
       ],
       slivers: [
@@ -101,7 +109,7 @@ class _TodayPageState extends State<TodayPage> with DataPage {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Text(
-              GermanDates.fullDay(DateTime.now()),
+              GermanDates.fullDay(_now),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.inkSecondary,
               ),
@@ -128,34 +136,92 @@ class _TodayPageState extends State<TodayPage> with DataPage {
     );
   }
 
-  List<Widget> _content(HomeOverview overview) {
+  /// Willkommenskarte genau unter der bisherigen Bedingung für „Erste
+  /// Schritte“, sonst Hero-Karte.
+  bool get _showWelcome {
     final settings = AppScope.of(context).settings;
-    final showGettingStarted =
-        !settings.gettingStartedHidden &&
+    return !settings.gettingStartedHidden &&
         (!settings.gettingStartedCompleted || _showAllDone);
+  }
+
+  List<Widget> _content(HomeOverview overview) {
+    final showWelcome = _showWelcome;
+    final hero = HeroMeal.select(_now, overview.today);
     return [
-      if (showGettingStarted)
-        GettingStartedCard(
-          hasRecipe: _hasRecipes,
-          hasPantry: _hasPantry,
-          hasShopping: _hasShopping,
-          onRecipe: () => showRecipeEditor(context, stores: stores),
-          onPantry: () => showPantryEditor(context, stores: stores),
-          onShopping: () => AppScope.of(context).openTab(AppTab.shopping),
-          onHide: () {
-            setState(() => _showAllDone = false);
-            settings.hideGettingStarted();
-          },
+      AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [...previous, ?current],
         ),
-      ..._planned(overview),
+        child: showWelcome ? _welcomeCard() : _heroCard(hero),
+      ),
+      ..._planned(overview, showWelcome ? null : hero.slot),
       ..._expiring(overview),
-      ..._cookable(overview),
+      ..._cookable(overview, showWelcome),
       ..._shopping(overview),
     ];
   }
 
-  List<Widget> _planned(HomeOverview overview) {
-    final today = ShelfLife.dateOnly(DateTime.now());
+  Widget _welcomeCard() {
+    final settings = AppScope.of(context).settings;
+    return WelcomeCard(
+      key: const ValueKey('welcome'),
+      greeting: Greeting.forTime(_now),
+      hasRecipe: _hasRecipes,
+      hasPantry: _hasPantry,
+      hasShopping: _hasShopping,
+      onRecipe: () => showRecipeEditor(context, stores: stores),
+      onPantry: () => showPantryEditor(context, stores: stores),
+      onShopping: () => AppScope.of(context).openTab(AppTab.shopping),
+      onHide: () {
+        setState(() => _showAllDone = false);
+        settings.hideGettingStarted();
+      },
+    );
+  }
+
+  Widget _heroCard(HeroMeal hero) {
+    final entry = hero.entry;
+    final recipe = entry?.recipeId == null ? null : _recipes[entry!.recipeId];
+    final cover = recipe == null ? null : _covers[recipe.id];
+    final today = ShelfLife.dateOnly(_now);
+    return TodayHeroCard(
+      key: const ValueKey('hero'),
+      greeting: Greeting.forTime(_now),
+      meal: hero,
+      hasRecipes: _hasRecipes,
+      recipeAvailable: recipe != null,
+      photo: cover == null ? null : stores.recipes.photoFile(cover),
+      onPlan: () => showRecipePicker(
+        context,
+        stores: stores,
+        day: today,
+        slot: hero.slot,
+      ),
+      onCreateRecipe: () => showRecipeEditor(context, stores: stores),
+      onCook: entry == null
+          ? null
+          : () => cookPlanEntry(context, stores, entry),
+      onCooked: entry == null
+          ? null
+          : () => markPlanEntryCooked(context, stores, entry),
+      onOpen: entry == null
+          ? null
+          : () => openPlanEntry(context, stores, entry),
+      onActions: entry == null
+          ? null
+          : () => showPlanEntryActions(context, stores, entry),
+      onPlanAhead: () => openMealPlanner(context),
+    );
+  }
+
+  /// [heroSlot] ist die Zielmahlzeit der sichtbaren Hero-Karte; ihre Zeile
+  /// zeigt keine eigenen Buttons.
+  List<Widget> _planned(HomeOverview overview, MealSlot? heroSlot) {
+    final today = ShelfLife.dateOnly(_now);
     return [
       const GroupSectionTitle(title: 'Heute geplant'),
       SurfaceGroup(
@@ -166,9 +232,10 @@ class _TodayPageState extends State<TodayPage> with DataPage {
               slot,
               overview.today.where((entry) => entry.slot == slot).firstOrNull,
               today,
+              showActions: slot != heroSlot,
             ),
           GroupRow(
-            // Gleiche Breite wie die Tageszeit-Spalte der Planzeilen.
+            // Gleiche Breite wie die Kacheln der Planzeilen.
             leading: const SizedBox(
               width: 44,
               child: Center(
@@ -184,14 +251,20 @@ class _TodayPageState extends State<TodayPage> with DataPage {
     ];
   }
 
-  Widget _slot(MealSlot slot, MealPlanEntry? entry, DateTime today) {
+  Widget _slot(
+    MealSlot slot,
+    MealPlanEntry? entry,
+    DateTime today, {
+    required bool showActions,
+  }) {
     Future<void> add() =>
         showRecipePicker(context, stores: stores, day: today, slot: slot);
     if (entry == null) {
       return PlanSlotRow(
         slot: slot,
         entry: null,
-        emptyText: 'Noch nichts geplant',
+        tiles: true,
+        emptyText: 'Noch frei',
         addLabel: '${slot.label} heute planen',
         onAdd: add,
       );
@@ -201,6 +274,8 @@ class _TodayPageState extends State<TodayPage> with DataPage {
     return PlanSlotRow(
       slot: slot,
       entry: entry,
+      tiles: true,
+      showActions: showActions,
       recipeAvailable: recipe != null,
       photo: cover == null ? null : stores.recipes.photoFile(cover),
       addLabel: '${slot.label} heute planen',
@@ -222,7 +297,7 @@ class _TodayPageState extends State<TodayPage> with DataPage {
 
   List<Widget> _expiring(HomeOverview overview) {
     if (overview.expiring.isEmpty) return const [];
-    final today = ShelfLife.dateOnly(DateTime.now());
+    final today = ShelfLife.dateOnly(_now);
     return [
       const GroupSectionTitle(title: 'Läuft bald ab'),
       SurfaceGroup(
@@ -249,29 +324,52 @@ class _TodayPageState extends State<TodayPage> with DataPage {
     ];
   }
 
-  List<Widget> _cookable(HomeOverview overview) {
+  List<Widget> _cookable(HomeOverview overview, bool showWelcome) {
     final matches = overview.cookable.take(HomeOverview.cookableLimit).toList();
-    return [
-      const GroupSectionTitle(title: 'Was kann ich heute kochen?'),
-      if (matches.isEmpty)
-        const GroupFooter('Mit deinem Vorrat passt gerade kein Rezept.')
-      else ...[
-        SuggestionGroup(
-          matches: matches,
-          covers: _covers,
-          stores: stores,
-          showShoppingButton: false,
-          link: GroupLinkRow(
-            label: 'Alle anzeigen',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const CookSuggestionsPage(),
+    void openSuggestions() => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const CookSuggestionsPage()),
+    );
+    final Widget body;
+    if (matches.isNotEmpty) {
+      body = SuggestionGroup(
+        matches: matches,
+        covers: _covers,
+        stores: stores,
+        showShoppingButton: false,
+        link: GroupLinkRow(label: 'Alle anzeigen', onTap: openSuggestions),
+      );
+    } else if (!_hasRecipes) {
+      // „Rezept anlegen“ bietet bereits die Kopfkarte an.
+      body = const EmptyCard(
+        icon: Icons.eco_rounded,
+        tone: IconTileTone.herb,
+        text:
+            'Leg deine Lieblingsrezepte an – dann zeigt dir FoodLog hier, '
+            'was du mit deinem Vorrat kochen kannst.',
+      );
+    } else if (!_hasPantry) {
+      body = EmptyCard(
+        icon: Icons.eco_rounded,
+        tone: IconTileTone.herb,
+        text:
+            'Erfasse deinen Vorrat, dann siehst du hier, was du kochen kannst.',
+        // Die Willkommenskarte führt schon zum Vorrat.
+        link: showWelcome
+            ? null
+            : GroupLinkRow(
+                label: 'Zum Vorrat',
+                onTap: () => AppScope.of(context).openTab(AppTab.pantry),
               ),
-            ),
-          ),
-        ),
-      ],
-    ];
+      );
+    } else {
+      body = EmptyCard(
+        icon: Icons.eco_rounded,
+        tone: IconTileTone.herb,
+        text: 'Mit deinem Vorrat passt gerade kein Rezept.',
+        link: GroupLinkRow(label: 'Was fehlt?', onTap: openSuggestions),
+      );
+    }
+    return [const GroupSectionTitle(title: 'Was kann ich heute kochen?'), body];
   }
 
   List<Widget> _shopping(HomeOverview overview) {
@@ -284,12 +382,12 @@ class _TodayPageState extends State<TodayPage> with DataPage {
           GroupRow(
             icon: Icons.shopping_cart_rounded,
             title: count == 0
-                ? 'Die Einkaufsliste ist leer.'
+                ? 'Nichts zu besorgen'
                 : count == 1
                 ? '1 Artikel offen'
                 : '$count Artikel offen',
             subtitle: count == 0
-                ? null
+                ? 'Tippe, um etwas aufzuschreiben.'
                 : '${names.join(', ')}${count > names.length ? ' …' : ''}',
             onTap: () => AppScope.of(context).openTab(AppTab.shopping),
           ),

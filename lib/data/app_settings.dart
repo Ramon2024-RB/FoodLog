@@ -46,7 +46,7 @@ class AppSettings extends ChangeNotifier {
 
   Appearance get appearance => _appearance;
 
-  /// „Erste Schritte“ auf „Heute“ wurde ausgeblendet.
+  /// Die Willkommenskarte (erste Schritte) auf „Heute“ wurde ausgeblendet.
   bool get gettingStartedHidden => _gettingStartedHidden;
 
   /// Die Abschlussmeldung „Alles bereit“ wurde schon einmal gezeigt.

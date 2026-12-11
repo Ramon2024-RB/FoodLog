@@ -95,25 +95,35 @@ void main() {
     }
   });
 
-  testWidgets('Heute ohne Daten zeigt Erste Schritte', (tester) async {
+  testWidgets('Heute ohne Daten zeigt die Willkommenskarte', (tester) async {
+    final semantics = tester.ensureSemantics();
     harness = AppHarness.create();
     await tester.runAsync(harness.database);
     await harness.pump(tester);
 
-    expect(find.text('Erste Schritte'), findsOneWidget);
+    expect(find.text('Willkommen in deiner Küche'), findsOneWidget);
     expect(find.text('0 von 3'), findsOneWidget);
-    expect(find.text('Noch nichts geplant'), findsNWidgets(2));
-    await tester.scrollUntilVisible(
-      find.text('Die Einkaufsliste ist leer.'),
-      200,
-    );
+    expect(find.bySemanticsLabel('0 von 3 Schritten erledigt'), findsOneWidget);
+    expect(find.text('Was kochen wir heute?'), findsNothing);
+    expect(find.text('Noch frei'), findsNWidgets(2));
+    expect(find.text('Planen'), findsNWidgets(2));
+    await tester.scrollUntilVisible(find.text('Nichts zu besorgen'), 200);
+    expect(find.text('Tippe, um etwas aufzuschreiben.'), findsOneWidget);
     expect(find.text('Läuft bald ab'), findsNothing);
+    expect(
+      find.textContaining('Leg deine Lieblingsrezepte an'),
+      findsOneWidget,
+    );
     await tester.scrollUntilVisible(find.text('Ausblenden'), -200);
 
     await tester.tap(find.text('Ausblenden'));
     await AppHarness.settle(tester);
-    expect(find.text('Erste Schritte'), findsNothing);
+    expect(find.text('Willkommen in deiner Küche'), findsNothing);
     expect(harness.settings.gettingStartedHidden, isTrue);
+    // An derselben Stelle erscheint die Hero-Karte (ohne Rezepte: H2).
+    expect(find.text('Was kochen wir heute?'), findsOneWidget);
+    expect(find.text('Rezept anlegen'), findsOneWidget);
+    semantics.dispose();
   });
 
   testWidgets('Heute mit Daten zeigt Plan, Ablauf und Einkauf', (tester) async {
@@ -121,16 +131,43 @@ void main() {
     await tester.runAsync(() => _seed(harness));
     await harness.pump(tester);
 
-    expect(find.text('Alles bereit. Viel Freude beim Kochen!'), findsOneWidget);
+    expect(find.text('Alles bereit'), findsOneWidget);
+    expect(find.text('Viel Freude beim Kochen!'), findsOneWidget);
     expect(find.text('Gemüsecurry'), findsWidgets);
     expect(find.text('2 Port.'), findsOneWidget);
+    // Ohne Hero-Karte hat die geplante Rezeptzeile ihre Aktionszeile.
     expect(find.text('Kochmodus starten'), findsOneWidget);
-    expect(find.text('Noch nichts geplant'), findsOneWidget);
+    expect(find.text('Noch frei'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('Läuft bald ab'), 200);
     expect(find.text('Reis'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('1 Artikel offen'), 200);
     expect(find.text('Milch'), findsOneWidget);
+  });
+
+  testWidgets('Hero-Karte ersetzt die Buttons der Zielmahlzeit', (
+    tester,
+  ) async {
+    harness = AppHarness.create();
+    await tester.runAsync(() async {
+      await _seed(harness);
+      // Mittag gekocht: Zielmahlzeit ist zu jeder Uhrzeit das Abendessen.
+      final plan = MealPlanStorage();
+      await plan.initialize();
+      final today = ShelfLife.dateOnly(DateTime.now());
+      final lunch = plan.assignText(today, MealSlot.lunch, 'Reste');
+      plan.setCooked(lunch.id, true);
+      await harness.settings.hideGettingStarted();
+    });
+    await harness.pump(tester);
+
+    expect(find.text('Willkommen in deiner Küche'), findsNothing);
+    expect(find.text('Abend · 2 Portionen'), findsOneWidget);
+    // Hero-Karte und Zeile „Abend“ zeigen das Rezept, die Buttons aber nur
+    // die Hero-Karte.
+    expect(find.text('Gemüsecurry'), findsNWidgets(2));
+    expect(find.text('Kochmodus starten'), findsOneWidget);
+    expect(find.text('Gekocht'), findsNWidgets(2));
   });
 
   testWidgets('Einstellungen schalten die Darstellung um', (tester) async {
