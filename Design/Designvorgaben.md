@@ -582,7 +582,7 @@ Texterkennung und Zuordnung laufen ausschließlich auf dem Gerät. Kein Import �
   für VoiceOver ein Element). Nur sichtbar, wenn etwas umzurechnen ist (britische Rezepte in g/ml: nur der
   Sprachhinweis). Umschalten tauscht Zutaten, Schritte und Notizen zwischen umgerechnet und Original, solange
   nicht gespeichert ist; bereits bearbeitete Zeilen bleiben, wie sie sind.
-- **Ins Deutsche übersetzen** (nur englischer Entwurf, ab iOS 18 und nur, wenn die Übersetzung auf dem Gerät
+- **Ins Deutsche übersetzen** (nur englischer Entwurf und nur, wenn die Übersetzung auf dem Gerät
   verfügbar ist – auch mit noch zu ladendem Sprachpaket; sonst ausgeblendet): Aktion unter „Mengen umrechnen“
   im Hinweis, `translate_rounded` 22 + „Ins Deutsche übersetzen“ (`bodyLarge` 600 `onPrimarySoft`, min. 44 pt,
   ganze Zeile tippbar, für VoiceOver ein Button). Tippen → Dialog „Wird übersetzt …“ (Spinner, nicht

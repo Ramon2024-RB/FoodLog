@@ -187,8 +187,8 @@ final class SpeechInputChannel {
       guard let owner else { return }
       let text = result?.bestTranscription.formattedString
       let isFinal = result?.isFinal ?? false
-      // Ab iOS 17 schließt die Erkennung auf dem Gerät eine Äußerung nach
-      // einer Pause mit Metadaten ab und beginnt danach oft neu.
+      // Die Erkennung auf dem Gerät schließt eine Äußerung nach einer Pause
+      // mit Metadaten ab und beginnt danach oft neu.
       let pause = result?.speechRecognitionMetadata != nil
       let failed = error != nil
       Task { @MainActor in

@@ -49,7 +49,7 @@ final class TextRecognitionChannel {
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "availability":
-      // Vision erkennt Text ab iOS 13 auf dem Gerät; die App setzt iOS 17
+      // Vision erkennt Text ab iOS 13 auf dem Gerät; die App setzt iOS 18
       // voraus.
       result("available")
     case "scanAvailability":

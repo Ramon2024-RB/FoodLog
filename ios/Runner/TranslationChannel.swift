@@ -15,13 +15,13 @@ import UIKit
 ///
 /// Methoden:
 /// - `availability` → `installed`, `supported` (Sprachpaket muss geladen
-///   werden), `unsupported` oder `unavailable` (vor iOS 18).
+///   werden) oder `unsupported`.
 /// - `translate` mit `{texts: [String]}` → `[String]` in derselben
 ///   Reihenfolge. Fehlercodes: `unsupported`, `cancelled` (abgebrochen oder
 ///   Laden des Sprachpakets abgelehnt), `failed`.
 /// - `cancel` bricht eine laufende Übersetzung ab.
 ///
-/// Programmatisch übersetzen lässt sich bis iOS 18 nur über die
+/// Programmatisch übersetzen lässt sich unter iOS 18 nur über die
 /// SwiftUI-Modifikation `.translationTask`. Dafür wird für die Dauer einer
 /// Übersetzung eine unsichtbare SwiftUI-Ansicht (1 × 1 pt, transparent, ohne
 /// Bedienung) als Kind des Flutter-ViewControllers eingehängt und danach
@@ -58,10 +58,6 @@ final class TranslationChannel {
   private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "availability":
-      guard #available(iOS 18.0, *) else {
-        result("unavailable")
-        return
-      }
       Task {
         result(await TranslationSupport.status())
       }
@@ -70,10 +66,6 @@ final class TranslationChannel {
         let texts = arguments["texts"] as? [String]
       else {
         result(FlutterError(code: "invalid_arguments", message: "texts fehlt", details: nil))
-        return
-      }
-      guard #available(iOS 18.0, *) else {
-        result(FlutterError(code: "unsupported", message: nil, details: nil))
         return
       }
       guard !texts.isEmpty else {
@@ -89,7 +81,6 @@ final class TranslationChannel {
     }
   }
 
-  @available(iOS 18.0, *)
   private func start(texts: [String], result: @escaping FlutterResult) {
     // Es läuft immer nur eine Übersetzung; eine ältere gilt als abgebrochen.
     finishPending(with: FlutterError(code: "cancelled", message: nil, details: nil))
@@ -161,7 +152,6 @@ enum TranslationOutcome: Sendable, Equatable {
 }
 
 /// Sprachpaar und Verfügbarkeit der Übersetzung auf dem Gerät.
-@available(iOS 18.0, *)
 enum TranslationSupport {
   static var configuration: TranslationSession.Configuration {
     TranslationSession.Configuration(
@@ -206,7 +196,6 @@ enum TranslationSupport {
 
 /// Unsichtbare Ansicht, die die Übersetzung über `.translationTask`
 /// ausführt und das Ergebnis einmal meldet.
-@available(iOS 18.0, *)
 private struct TranslationHostView: View {
   let texts: [String]
   let onFinish: @MainActor @Sendable (TranslationOutcome) -> Void

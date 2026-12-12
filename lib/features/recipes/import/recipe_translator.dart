@@ -3,7 +3,8 @@ import 'package:flutter/services.dart';
 
 /// Grund, aus dem eine Übersetzung nicht zustande kam.
 enum TranslationFailure {
-  /// Das Gerät kann Englisch–Deutsch nicht übersetzen (z. B. vor iOS 18).
+  /// Das Gerät kann Englisch–Deutsch nicht übersetzen (Sprachpaar auf
+  /// diesem Gerät nicht unterstützt).
   unsupported,
 
   /// Abgebrochen, oder das Laden des Sprachpakets wurde abgelehnt.
@@ -41,8 +42,7 @@ abstract interface class RecipeTranslator {
 }
 
 /// Übersetzung über den Kanal `foodlog/translation` (siehe
-/// `ios/Runner/TranslationChannel.swift`, Apples Translation-Framework ab
-/// iOS 18). Ohne Kanal (z. B. Android) gibt es keine Übersetzung.
+/// `ios/Runner/TranslationChannel.swift`, Apples Translation-Framework). Ohne Kanal (z. B. Android) gibt es keine Übersetzung.
 class PlatformRecipeTranslator implements RecipeTranslator {
   static const MethodChannel _channel = MethodChannel('foodlog/translation');
 

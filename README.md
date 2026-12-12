@@ -30,7 +30,7 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
   Englischsprachige Rezepte (z. B. US- oder britische Kochbücher) werden
   erkannt; Mengen wie cups, oz, lb oder sticks rechnet FoodLog in g und ml um,
   °F und Gasstufen in °C (in der Prüfansicht abschaltbar). Deutsche Rezepte
-  bleiben unverändert. Ab iOS 18 lässt sich ein englisches Rezept in der
+  bleiben unverändert. Ein englisches Rezept lässt sich in der
   Prüfansicht ins Deutsche übersetzen (Apples Translation-Framework, nur auf
   dem Gerät; Mengen bleiben, übersetzt werden Titel, Zutatennamen,
   Zwischenüberschriften, Schritte, Notizen und nicht zugeordnete Zeilen;
@@ -61,7 +61,7 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
 
 ## Technik
 
-- Flutter (Dart 3), Zielplattform iPhone ab iOS 17, Sprache Deutsch
+- Flutter (Dart 3), Zielplattform iPhone ab iOS 18, Sprache Deutsch
 - Gestaltung nach `Design/Designvorgaben.md` (Farben als `FoodLogColors`,
   gemeinsame Bausteine in `lib/widgets/`)
 - Oberfläche mit `package:material_ui`; deutsche Lokalisierung über
@@ -162,8 +162,7 @@ geänderten Tabellen auch im Swift-Code nachgezogen werden.
     Schalter „Mengen umrechnen“ zeigt die Original-Mengen und wieder zurück;
     beim britischen Rezept kein Schalter. Ein deutsches Rezept zeigt keinen
     der neuen Hinweise.
-11. Englisches Rezept übernehmen (iPhone mit iOS 18 oder neuer), „Ins
-    Deutsche übersetzen“ tippen. Beim ersten Mal ohne geladenes Sprachpaket:
+11. Englisches Rezept übernehmen, „Ins Deutsche übersetzen“ tippen. Beim ersten Mal ohne geladenes Sprachpaket:
     Systemdialog zum Laden (Englisch–Deutsch) erscheint; ablehnen ändert nichts
     und zeigt keine Meldung, erneut tippen und laden. Erwartet: „Wird übersetzt
     …“ (Abbrechen möglich), danach Hinweis „Ins Deutsche übersetzt – bitte
@@ -172,7 +171,7 @@ geänderten Tabellen auch im Swift-Code nachgezogen werden.
     Weizenmehl“, „2 tbsp“ → „2 EL“). „Mengen umrechnen“ funktioniert weiter,
     „Original anzeigen“ zeigt wieder Englisch; vorher bearbeitete Zeilen
     bleiben, wie sie sind. Danach im Flugmodus wiederholen: Übersetzung
-    funktioniert offline. Unter iOS 17 erscheint der Button nicht.
+    funktioniert offline.
 
 ## Projektstruktur
 

@@ -30,7 +30,6 @@ void main() {
       ('installed', true),
       ('supported', true),
       ('unsupported', false),
-      ('unavailable', false),
     ]) {
       test('„$status“ → $expected', () async {
         answer((_) async => status);
