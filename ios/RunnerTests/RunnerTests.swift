@@ -302,3 +302,35 @@ final class DocumentScanPagesTests: XCTestCase {
     XCTAssertEqual(url.path(percentEncoded: false), "/tmp/scan/foodlog-scan-ABC-2.jpg")
   }
 }
+
+/// Prüft, dass übersetzte Texte über ihre Kennung der Anfrage zugeordnet
+/// werden, auch wenn sie in anderer Reihenfolge zurückkommen.
+final class TranslationOutcomeTests: XCTestCase {
+  func testOrdersByClientIdentifier() {
+    XCTAssertEqual(
+      TranslationOutcome.ordered(
+        sources: ["flour", "sugar", "butter"],
+        translations: [
+          (clientIdentifier: "2", targetText: "Butter"),
+          (clientIdentifier: "0", targetText: "Mehl"),
+          (clientIdentifier: "1", targetText: "Zucker"),
+        ]
+      ),
+      ["Mehl", "Zucker", "Butter"]
+    )
+  }
+
+  func testMissingOrUnknownIdentifiersKeepTheSource() {
+    XCTAssertEqual(
+      TranslationOutcome.ordered(
+        sources: ["flour", "sugar"],
+        translations: [
+          (clientIdentifier: nil, targetText: "Mehl"),
+          (clientIdentifier: "7", targetText: "Salz"),
+          (clientIdentifier: "1", targetText: "Zucker"),
+        ]
+      ),
+      ["flour", "Zucker"]
+    )
+  }
+}

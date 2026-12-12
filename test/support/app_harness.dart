@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:foodlog/data/app_settings.dart';
 import 'package:foodlog/domain/text_layout.dart';
 import 'package:foodlog/features/cooking/timer_alerts.dart';
 import 'package:foodlog/features/recipes/import/recipe_image_reader.dart';
+import 'package:foodlog/features/recipes/import/recipe_translator.dart';
 import 'package:foodlog/features/shopping/speech_input.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -150,6 +152,61 @@ class FakeRecipeImageReader implements RecipeImageReader {
       discarded.addAll(paths);
 }
 
+/// Übersetzung ohne Plattform: übersetzt über ein Wörterbuch, unbekannte
+/// Texte mit vorangestelltem „DE:“.
+class FakeRecipeTranslator implements RecipeTranslator {
+  /// Übersetzung verfügbar.
+  bool available = true;
+
+  /// Übersetzungen bekannter Texte.
+  Map<String, String> dictionary = {};
+
+  /// Fehler, mit dem die Übersetzung scheitert, oder `null`.
+  TranslationFailure? failure;
+
+  /// Übersetzung erst nach [release] beenden (Fortschritt und Abbruch).
+  bool hold = false;
+
+  /// Aufträge in der Reihenfolge der Aufrufe.
+  final List<List<String>> requests = [];
+  int cancelCalls = 0;
+
+  Completer<List<String>>? _pending;
+  List<String> _held = const [];
+
+  @override
+  Future<bool> isAvailable() async => available;
+
+  @override
+  Future<List<String>> translate(List<String> texts) {
+    requests.add(texts);
+    if (failure case final failure?) {
+      return Future.error(RecipeTranslationException(failure));
+    }
+    final result = [for (final text in texts) dictionary[text] ?? 'DE: $text'];
+    if (!hold) return Future.value(result);
+    final pending = Completer<List<String>>();
+    _pending = pending;
+    _held = result;
+    return pending.future;
+  }
+
+  /// Beendet eine angehaltene Übersetzung.
+  void release() {
+    _pending?.complete(_held);
+    _pending = null;
+  }
+
+  @override
+  Future<void> cancel() async {
+    cancelCalls++;
+    _pending?.completeError(
+      const RecipeTranslationException(TranslationFailure.cancelled),
+    );
+    _pending = null;
+  }
+}
+
 /// Startet die App mit leerer Datenbank in einem eigenen Ordner.
 class AppHarness {
   AppHarness._(this.directory, this.settings, this.alerts);
@@ -159,6 +216,7 @@ class AppHarness {
   final FakeTimerAlerts alerts;
   final FakeSpeechInput speech = FakeSpeechInput();
   final FakeRecipeImageReader imageReader = FakeRecipeImageReader();
+  final FakeRecipeTranslator translator = FakeRecipeTranslator();
 
   static AppHarness create({Appearance appearance = Appearance.light}) {
     final directory = Directory.systemTemp.createTempSync('foodlog_app_');
@@ -176,6 +234,7 @@ class AppHarness {
     timerAlerts: alerts,
     speechInput: speech,
     recipeImageReader: imageReader,
+    recipeTranslator: translator,
   );
 
   Future<void> pump(WidgetTester tester, {double textScale = 1}) async {

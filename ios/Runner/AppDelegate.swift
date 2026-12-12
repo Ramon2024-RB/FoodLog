@@ -6,6 +6,7 @@ import UserNotifications
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var speechInput: SpeechInputChannel?
   private var textRecognition: TextRecognitionChannel?
+  private var translation: TranslationChannel?
 
   override func application(
     _ application: UIApplication,
@@ -29,6 +30,10 @@ import UserNotifications
     // Kochbuchseiten (nur auf dem Gerät).
     if let recognition = engineBridge.pluginRegistry.registrar(forPlugin: "FoodLogTextRecognition") {
       textRecognition = TextRecognitionChannel(registrar: recognition)
+    }
+    // Übersetzung englischer Rezepte ins Deutsche (nur auf dem Gerät).
+    if let translator = engineBridge.pluginRegistry.registrar(forPlugin: "FoodLogTranslation") {
+      translation = TranslationChannel(registrar: translator)
     }
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FoodLogSystem") else {
       return

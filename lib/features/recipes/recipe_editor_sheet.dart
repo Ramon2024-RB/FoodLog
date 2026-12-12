@@ -11,12 +11,14 @@ import '../../data/models/recipe.dart';
 import '../../domain/metric_conversion.dart';
 import '../../domain/recipe_language.dart';
 import '../../domain/recipe_text_parser.dart';
+import '../../domain/recipe_translation.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/editor_sheet.dart';
 import '../../widgets/feedback.dart';
 import '../../widgets/surface_group.dart';
 import '../common/stores.dart';
 import 'folder_selection_sheet.dart';
+import 'import/recipe_translator.dart';
 import 'recipe_search.dart';
 
 /// Öffnet den Rezepteditor („Neues Rezept“ bzw. „Rezept bearbeiten“).
@@ -66,22 +68,61 @@ int _idCounter = 0;
 String _newId() =>
     '${DateTime.now().microsecondsSinceEpoch}${(_idCounter++).toString().padLeft(3, '0')}';
 
-/// Text einer übernommenen Zeile im Original und umgerechnet. Beim
-/// Umschalten wird nur eine Zeile getauscht, die noch unverändert ist.
+/// Text einer übernommenen Zeile im Original und umgerechnet, nach dem
+/// Übersetzen zusätzlich auf Deutsch. Beim Umschalten wird nur eine Zeile
+/// getauscht, die noch unverändert eine dieser Fassungen enthält.
 class _Variants {
-  const _Variants(this.original, this.metric);
+  _Variants(this.original, this.metric, {this.isIngredient = false});
 
   final String original;
   final String metric;
 
-  /// Tauscht [controller] auf die gewünschte Fassung, wenn er noch die
-  /// andere enthält.
-  void show(TextEditingController controller, {required bool metric}) {
-    final from = metric ? original : this.metric;
-    if (controller.text == from) {
-      controller.text = metric ? this.metric : original;
-    }
+  /// Zutatenzeile mit Menge: übersetzt wird nur der Name.
+  final bool isIngredient;
+
+  /// Übersetzte Fassungen oder `null`, solange nicht übersetzt wurde.
+  String? germanOriginal;
+  String? germanMetric;
+
+  bool get isTranslated => germanOriginal != null && germanMetric != null;
+
+  /// Text in der gewünschten Fassung; ohne Übersetzung bleibt Englisch.
+  String text({required bool metric, required bool german}) {
+    if (german && isTranslated) return metric ? germanMetric! : germanOriginal!;
+    return metric ? this.metric : original;
   }
+
+  /// `true`, wenn [text] eine der Fassungen ist, die Zeile also noch nicht
+  /// bearbeitet wurde.
+  bool contains(String text) =>
+      text == original ||
+      text == metric ||
+      text == germanOriginal ||
+      text == germanMetric;
+
+  /// Tauscht [controller] auf die gewünschte Fassung, wenn er noch eine
+  /// unveränderte Fassung enthält.
+  void show(
+    TextEditingController controller, {
+    required bool metric,
+    required bool german,
+  }) {
+    if (!contains(controller.text)) return;
+    final target = text(metric: metric, german: german);
+    if (controller.text != target) controller.text = target;
+  }
+}
+
+/// Nicht zugeordnete Zeile einer Übernahme, nach dem Übersetzen auch auf
+/// Deutsch.
+class _UnassignedLine {
+  _UnassignedLine(this.original);
+
+  final String original;
+  String? german;
+
+  String text({required bool german}) =>
+      german ? this.german ?? original : original;
 }
 
 class _IngredientDraft {
@@ -167,7 +208,10 @@ class _RecipeEditorState extends State<_RecipeEditor> {
   late final String _initialState;
 
   /// Erkannte Zeilen ohne sichere Zuordnung (nur bei einer Übernahme).
-  late final List<String> _unassigned = [...?widget.draft?.unassigned];
+  late final List<_UnassignedLine> _unassigned = [
+    for (final line in widget.draft?.unassigned ?? const <String>[])
+      _UnassignedLine(line),
+  ];
   bool _unassignedExpanded = true;
 
   /// Übernommenes englisches Rezept, dessen Mengen sich umrechnen lassen.
@@ -179,6 +223,22 @@ class _RecipeEditorState extends State<_RecipeEditor> {
 
   /// Notizen der Übernahme im Original und umgerechnet.
   _Variants? _notesVariants;
+
+  /// Titel der Übernahme (für die Übersetzung).
+  _Variants? _titleVariants;
+
+  /// Übernommenes englisches Rezept, das sich übersetzen lässt.
+  late final bool _isEnglish = widget.draft?.language == RecipeLanguage.english;
+
+  /// Übersetzung auf dem Gerät möglich (wird beim Öffnen geprüft).
+  bool _canTranslate = false;
+
+  /// Texte werden auf Deutsch angezeigt.
+  bool _german = false;
+
+  /// Die Übersetzung liegt vor (dann wechselt „Ins Deutsche übersetzen“
+  /// ohne neuen Auftrag).
+  bool _translated = false;
 
   @override
   void initState() {
@@ -211,8 +271,12 @@ class _RecipeEditorState extends State<_RecipeEditor> {
         _IngredientDraft(
           entry.text,
           isHeading: entry.isHeading,
-          variants: recipe == null && _canConvert
-              ? _Variants(original!.ingredients[index].text, entry.text)
+          variants: recipe == null && original != null
+              ? _Variants(
+                  original.ingredients[index].text,
+                  entry.text,
+                  isIngredient: !entry.isHeading,
+                )
               : null,
         ),
     ];
@@ -230,33 +294,206 @@ class _RecipeEditorState extends State<_RecipeEditor> {
         _StepDraft(
           text,
           photo: photos.where((photo) => photo.stepIndex == index).firstOrNull,
-          variants: recipe == null && _canConvert
-              ? _Variants(original!.steps[index], text)
+          variants: recipe == null && original != null
+              ? _Variants(original.steps[index], text)
               : null,
         ),
     ];
-    if (recipe == null && _canConvert) {
-      _notesVariants = _Variants(original!.notes, draft!.notes);
+    if (recipe == null && original != null) {
+      _notesVariants = _Variants(original.notes, draft!.notes);
+      _titleVariants = _Variants(original.title, original.title);
     }
     if (_steps.isEmpty) _steps.add(_StepDraft(''));
     // Ein übernommenes Rezept gilt von Anfang an als Änderung: Abbrechen
     // fragt nach, damit die Erkennung nicht versehentlich verloren geht.
     _initialState = draft == null ? _snapshot() : '';
+    if (recipe == null && _isEnglish) _checkTranslation();
+  }
+
+  Future<void> _checkTranslation() async {
+    final available = await AppScope.of(context).recipeTranslator.isAvailable();
+    if (mounted && available) setState(() => _canTranslate = true);
+  }
+
+  /// Übernommene Felder mit ihren Fassungen.
+  Iterable<(_Variants, TextEditingController)> get _importedFields sync* {
+    if (_titleVariants case final variants?) yield (variants, _title);
+    for (final item in _ingredients) {
+      if (item.variants case final variants?) yield (variants, item.controller);
+    }
+    for (final step in _steps) {
+      if (step.variants case final variants?) yield (variants, step.controller);
+    }
+    if (_notesVariants case final variants?) yield (variants, _notes);
+  }
+
+  /// Zeigt alle unveränderten übernommenen Texte in der gewählten Fassung
+  /// (Mengen umgerechnet oder Original, Deutsch oder Englisch). Zeilen, die
+  /// schon bearbeitet wurden, bleiben, wie sie sind.
+  void _showVariants() {
+    for (final (variants, controller) in _importedFields) {
+      variants.show(controller, metric: _metric, german: _german);
+    }
   }
 
   /// Schaltet die übernommenen Mengen zwischen umgerechnet und Original
-  /// um. Zeilen, die schon bearbeitet wurden, bleiben, wie sie sind.
+  /// um.
   void _setMetric(bool metric) {
     setState(() {
       _metric = metric;
-      for (final item in _ingredients) {
-        item.variants?.show(item.controller, metric: metric);
-      }
-      for (final step in _steps) {
-        step.variants?.show(step.controller, metric: metric);
-      }
-      _notesVariants?.show(_notes, metric: metric);
+      _showVariants();
     });
+  }
+
+  /// Übersetzt Titel, Zutaten (nur die Namen, Mengen bleiben),
+  /// Zwischenüberschriften, Schritte, Notizen und nicht zugeordnete Zeilen
+  /// ins Deutsche – beide Fassungen, damit „Mengen umrechnen“ weiter
+  /// funktioniert. Bereits bearbeitete Zeilen bleiben unverändert.
+  Future<void> _translate() async {
+    if (_translated) {
+      setState(() {
+        _german = true;
+        _showVariants();
+      });
+      return;
+    }
+    final translator = AppScope.of(context).recipeTranslator;
+    final pending = [
+      for (final (variants, controller) in _importedFields)
+        if (variants.contains(controller.text)) variants,
+    ];
+    final batch = TranslationBatch();
+    for (final variants in pending) {
+      if (variants.isIngredient) {
+        batch
+          ..addIngredient(variants.original)
+          ..addIngredient(variants.metric);
+      } else {
+        batch
+          ..add(variants.original)
+          ..add(variants.metric);
+      }
+    }
+    for (final line in _unassigned) {
+      batch.add(line.original);
+    }
+
+    final List<String> results;
+    try {
+      results = await _withTranslationProgress(
+        () => translator.translate(batch.texts),
+        onCancel: translator.cancel,
+      );
+    } on RecipeTranslationException catch (error) {
+      if (!mounted) return;
+      switch (error.failure) {
+        case TranslationFailure.cancelled:
+          break;
+        case TranslationFailure.unsupported:
+          setState(() => _canTranslate = false);
+          showMessage(
+            context,
+            'Die Übersetzung ist auf diesem Gerät nicht verfügbar.',
+          );
+        case TranslationFailure.failed:
+          showFailure(
+            context,
+            'Das Rezept konnte nicht übersetzt werden. Bitte versuche es noch '
+            'einmal.',
+            error: error,
+          );
+      }
+      return;
+    }
+    if (!mounted) return;
+    if (!batch.resolve(results)) {
+      showFailure(
+        context,
+        'Das Rezept konnte nicht übersetzt werden. Bitte versuche es noch '
+        'einmal.',
+      );
+      return;
+    }
+    setState(() {
+      for (final variants in pending) {
+        String translate(String text) => variants.isIngredient
+            ? batch.translateIngredient(text)
+            : batch.translate(text);
+        variants
+          ..germanOriginal = translate(variants.original)
+          ..germanMetric = translate(variants.metric);
+      }
+      for (final line in _unassigned) {
+        line.german = batch.translate(line.original);
+      }
+      _translated = true;
+      _german = true;
+      _showVariants();
+    });
+  }
+
+  /// Zurück zur englischen Fassung (solange nicht gespeichert ist).
+  void _showOriginal() {
+    setState(() {
+      _german = false;
+      _showVariants();
+    });
+  }
+
+  /// Zeigt „Wird übersetzt …“ mit „Abbrechen“, solange [task] läuft.
+  /// „Abbrechen“ schließt den Hinweis sofort und ruft [onCancel] auf; die
+  /// Übersetzung endet dann als abgebrochen.
+  Future<T> _withTranslationProgress<T>(
+    Future<T> Function() task, {
+    required Future<void> Function() onCancel,
+  }) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    var open = true;
+    var cancelled = false;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: const Row(
+            children: [
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              SizedBox(width: 16),
+              Expanded(child: Text('Wird übersetzt …')),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                if (!open) return;
+                open = false;
+                cancelled = true;
+                navigator.pop();
+                onCancel();
+              },
+              child: const Text('Abbrechen'),
+            ),
+          ],
+        ),
+      ),
+    );
+    try {
+      final result = await task();
+      if (cancelled) {
+        throw const RecipeTranslationException(TranslationFailure.cancelled);
+      }
+      return result;
+    } finally {
+      if (open) {
+        open = false;
+        navigator.pop();
+      }
+    }
   }
 
   @override
@@ -461,7 +698,7 @@ class _RecipeEditorState extends State<_RecipeEditor> {
 
   /// Übernimmt eine nicht zugeordnete Zeile als Zutat, Schritt oder Notiz
   /// oder verwirft sie.
-  Future<void> _assignLine(String line) async {
+  Future<void> _assignLine(_UnassignedLine entry) async {
     final target = await showOptionsSheet<_LineTarget>(
       context,
       title: 'Zeile übernehmen',
@@ -490,8 +727,9 @@ class _RecipeEditorState extends State<_RecipeEditor> {
       ],
     );
     if (target == null || !mounted) return;
+    final line = entry.text(german: _german);
     setState(() {
-      _unassigned.remove(line);
+      _unassigned.remove(entry);
       switch (target) {
         case _LineTarget.ingredient:
           final empty = _ingredients.where(
@@ -609,17 +847,18 @@ class _RecipeEditorState extends State<_RecipeEditor> {
         SurfaceGroup(
           dividerIndent: 16,
           children: [
-            for (final line in _unassigned)
+            for (final entry in _unassigned)
               GroupRow(
-                title: line,
+                title: entry.text(german: _german),
                 titleStyle: Theme.of(context).textTheme.bodyLarge,
                 trailing: Icon(
                   Icons.more_horiz_rounded,
                   color: colors.inkSecondary,
                 ),
                 showChevron: false,
-                semanticLabel: '$line. Zum Übernehmen tippen.',
-                onTap: () => _assignLine(line),
+                semanticLabel:
+                    '${entry.text(german: _german)}. Zum Übernehmen tippen.',
+                onTap: () => _assignLine(entry),
               ),
           ],
         ),
@@ -647,8 +886,10 @@ class _RecipeEditorState extends State<_RecipeEditor> {
             unassigned: _unassigned.length,
             notice: widget.importNotice,
             details: [
-              if (widget.draft!.language == RecipeLanguage.english)
-                'Englisches Rezept erkannt.',
+              if (_isEnglish)
+                _german
+                    ? 'Ins Deutsche übersetzt – bitte prüfen.'
+                    : 'Englisches Rezept erkannt.',
               if (_canConvert)
                 _metric
                     ? 'Mengen in g/ml umgerechnet.'
@@ -660,6 +901,18 @@ class _RecipeEditorState extends State<_RecipeEditor> {
                   label: 'Mengen umrechnen',
                   value: _metric,
                   onChanged: _setMetric,
+                ),
+              if (_isEnglish && _german)
+                _BannerAction(
+                  icon: Icons.undo_rounded,
+                  label: 'Original anzeigen',
+                  onTap: _showOriginal,
+                )
+              else if (_isEnglish && (_canTranslate || _translated))
+                _BannerAction(
+                  icon: Icons.translate_rounded,
+                  label: 'Ins Deutsche übersetzen',
+                  onTap: _translate,
                 ),
             ],
           ),
@@ -1099,6 +1352,54 @@ class _BannerSwitch extends StatelessWidget {
               ),
               Switch(value: value, onChanged: onChanged),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Aktion im Übernahme-Hinweis (z. B. „Ins Deutsche übersetzen“): Symbol
+/// und Text in einer Zeile, mindestens 44 pt hoch, für VoiceOver ein
+/// Button.
+class _BannerAction extends StatelessWidget {
+  const _BannerAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FoodLogColors.of(context);
+    final theme = Theme.of(context);
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(FoodLogRadius.s),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
+              children: [
+                Icon(icon, size: 22, color: colors.onPrimarySoft),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color: colors.onPrimarySoft,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
