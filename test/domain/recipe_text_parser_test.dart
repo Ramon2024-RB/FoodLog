@@ -449,4 +449,24 @@ Zucker darüberstreuen.
       'Obst- und Gemüsestücke mischen. Vanille-Zucker darüberstreuen.',
     ]);
   });
+
+  test('Schlagwort nach den Zutaten ist keine Fortsetzung', () {
+    final draft = RecipeTextParser.parse('''
+Ofenkartoffeln
+Zutaten
+600 g Kartoffeln
+Salz & Pfeffer
+vegetarisch
+2 Zwiebeln
+gehackt
+Zubereitung
+Alles im Ofen backen.
+''');
+    expect(_items(draft), [
+      '600 g Kartoffeln',
+      'Salz & Pfeffer',
+      '2 Zwiebeln gehackt',
+    ]);
+    expect(draft.unassigned, ['vegetarisch']);
+  });
 }

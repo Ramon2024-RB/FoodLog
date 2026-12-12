@@ -927,7 +927,7 @@ abstract final class _Classify {
 
   /// Fortsetzung einer umbrochenen Zutat („in Scheiben geschnitten“ nach
   /// „200 g Champignons,“): klein geschrieben, ohne eigene Menge und
-  /// entweder ohne Hauptwort oder nach einer offen endenden Zeile.
+  /// entweder nach einer offen endenden Zeile oder ein typischer Zusatz.
   /// „frische Petersilie“ bleibt eine eigene Zutat.
   static bool isContinuation(String text, String previous) {
     if (!RegExp(r'^(?:\p{Ll}|\()', unicode: true).hasMatch(text)) return false;
@@ -938,8 +938,16 @@ abstract final class _Classify {
     if (text.startsWith('(')) return true;
     final openEnd = RegExp(r'(?:[,(\-–/]|\bund|\boder|\bzum|\bzur|\bfür)$')
         .hasMatch(previous.trim());
-    return openEnd || !RegExp(r'\p{Lu}', unicode: true).hasMatch(text);
+    return openEnd || _preparationNote.hasMatch(text);
   }
+
+  // Typische Zusätze einer Zutat in der nächsten Zeile („gehackt“, „in
+  // Scheiben geschnitten“, „ohne Stiel“); „vegetarisch“ gehört nicht dazu.
+  static final RegExp _preparationNote = RegExp(
+    r'^(?:ge\p{L}+(?:t|en)\b|in |im |fein|grob|klein|zum |zur |für |nach |ohne |'
+    r'mit |oder |und |bzw|sowie|alternativ|z\.\s?b\.|aus |vom |von |etwa |ca\.)',
+    unicode: true,
+  );
 
   /// Zutatenzeile für den Editor: „Mehl 250 g“ wird „250 g Mehl“, damit
   /// die Menge beim Umrechnen erkannt wird.
