@@ -17,6 +17,12 @@ Die folgenden Neuerungen sind für die Zeit nach dem Release vorgesehen.
   Kantenerkennung und Entzerrung, auch mehrere Seiten, bis zu 6 werden ausgewertet). Die
   Seiten laufen durch dieselbe Texterkennung, Zeilenordnung und Zuordnung wie Bilder aus der
   Fotomediathek (Quelle `RecipeImageSource.documentScan`).
+- **Englischsprachige Rezepte übernehmen** (Schritt 3)
+  Englische Kochbücher und Rezepttexte werden erkannt (Sprache, Überschriften, „Serves“/„Makes“,
+  Zeiten, Mengen mit cups, tbsp, oz, lb, sticks, Brüchen und Bereichen). Mengen werden
+  standardmäßig in g/ml umgerechnet (abschaltbar in der Prüfansicht), Temperaturen von °F und
+  Gasstufe in °C, Formgrößen in Zoll erhalten Zentimeter. Zutatennamen und Schritte bleiben
+  vorerst englisch.
 
 ## Update 1.1
 
@@ -40,4 +46,4 @@ Die folgenden Neuerungen sind für die Zeit nach dem Release vorgesehen.
 ## Später
 
 9. **Verschlüsseltes Backup** mit Passwort.
-10. **Englische Sprache.**
+10. **Englische Sprache** der App-Oberfläche.

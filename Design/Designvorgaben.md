@@ -557,6 +557,24 @@ Texterkennung und Zuordnung laufen ausschließlich auf dem Gerät. Kein Import �
   (Rand 16, Innenabstand 12, `primarySoft`, Radius `m`, `auto_awesome_rounded` `onPrimarySoft`):
   „Automatisch erkannt – bitte prüfen.“ (`titleSmall`), ggf. darunter „2 Zeilen stehen unten unter „Nicht
   zugeordnet“.“ Abbrechen fragt immer „Änderungen verwerfen?“.
+- **Englische Rezepte** (z. B. gescannte englischsprachige Kochbücher): Die Sprache wird am Text erkannt
+  (`RecipeLanguages.detect`, Deutsch/Englisch, im Zweifel Deutsch; `RecipeDraft.language`). Erkannt werden
+  englische Überschriften (Ingredients, Method, Directions, Instructions, Preparation, Steps, Notes/Tips,
+  „For the dough/filling …“, „To serve“), „Serves 4“, „Makes 24 cookies“, „Yield: 8 servings“, Prep/Cook/
+  Bake/Total time, Schritte „Step 1“/„1.“ sowie Mengen mit cup, tbsp/T, tsp/t, oz, fl oz, lb, pint, quart,
+  stick, pinch, dash, handful, can, clove, bunch, Brüchen („1 1/2“, „1½“) und Bereichen („2 to 3“).
+  Standard: **Mengen umgerechnet** (`MetricConversion`): oz/lb → g, fl oz/pint/quart → ml, cup → ml bei
+  Flüssigkeiten bzw. → g bei bekannten trockenen Zutaten (Dichtetabelle, 1 US-Cup = 240 ml, 1 stick Butter
+  = 113 g), tbsp → EL, tsp → TL, pinch → Prise, clove → Zehe, can → Dose (Größe in g). Rundung: g unter 10 auf
+  1 g, sonst auf 5 g; ml unter 100 auf 5 ml, sonst auf 10 ml; ab 1000 kg bzw. l. Im Text °F → °C (auf 5 °C),
+  „gas mark 4“ → „180 °C“ (steht schon °C im Text, bleibt alles), Formgrößen „9-inch“ → „9-inch (23 cm)“.
+  Zutatennamen bleiben im Original. Deutsche Rezepte werden nie umgerechnet.
+  Der Hinweis der Prüfansicht zeigt zusätzlich „Englisches Rezept erkannt.“ und „Mengen in g/ml
+  umgerechnet.“ (ausgeschaltet: „Mengen wie im Original.“). Darunter der Bereich für Aktionen der Übernahme:
+  Zeile „Mengen umrechnen“ (`bodyLarge` 600 `onPrimarySoft`, Schalter rechts, ganze Zeile tippbar, min. 44 pt,
+  für VoiceOver ein Element). Nur sichtbar, wenn etwas umzurechnen ist (britische Rezepte in g/ml: nur der
+  Sprachhinweis). Umschalten tauscht Zutaten, Schritte und Notizen zwischen umgerechnet und Original, solange
+  nicht gespeichert ist; bereits bearbeitete Zeilen bleiben, wie sie sind.
 - **Nicht zugeordnet** (nur mit unsicheren Zeilen, zwischen Zubereitung und Notizen): Abschnittstitel mit
   Text-Button „2 Zeilen“ und `expand_less_rounded`/`expand_more_rounded` zum Ein- und Ausklappen (anfangs
   offen). Je Zeile eine `GroupRow` (`bodyLarge`, rechts `more_horiz_rounded`); Tippen → Sheet „Zeile

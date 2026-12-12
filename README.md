@@ -27,6 +27,10 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
   öffnet den Rezept-Editor zur Prüfung. Unsichere Zeilen stehen unter „Nicht
   zugeordnet“. Bilder und Scans werden danach gelöscht; kein Import über
   Links.
+  Englischsprachige Rezepte (z. B. US- oder britische Kochbücher) werden
+  erkannt; Mengen wie cups, oz, lb oder sticks rechnet FoodLog in g und ml um,
+  °F und Gasstufen in °C (in der Prüfansicht abschaltbar). Deutsche Rezepte
+  bleiben unverändert.
 - **Kochmodus** im Vollbild: ein Schritt pro Seite, Bildschirm bleibt an,
   Zutaten in der gewählten Menge, Timer aus Zeitangaben im Text (mehrere
   parallel, mit lokaler Mitteilung bei Ablauf), am Ende „Fertig gekocht“ mit
@@ -147,6 +151,13 @@ geänderten Tabellen auch im Swift-Code nachgezogen werden.
    „Erstes Bild der Übernahme“ wählen → erste Seite wird Rezeptfoto. Kamera
    in den Einstellungen verbieten → Hinweis statt Scanner. Nach dem Schließen
    des Editors liegen keine `foodlog-scan-*.jpg` mehr im Ordner `tmp` der App.
+10. Seite eines englischsprachigen Kochbuchs scannen (US-Rezept mit cups,
+    sticks und °F, dazu ein britisches mit g und „gas mark“). Erwartet:
+    Hinweis „Englisches Rezept erkannt.“; beim US-Rezept „Mengen in g/ml
+    umgerechnet.“ (z. B. „1 cup flour“ → „120 g flour“, „350°F“ → „175 °C“),
+    Schalter „Mengen umrechnen“ zeigt die Original-Mengen und wieder zurück;
+    beim britischen Rezept kein Schalter. Ein deutsches Rezept zeigt keinen
+    der neuen Hinweise.
 
 ## Projektstruktur
 
