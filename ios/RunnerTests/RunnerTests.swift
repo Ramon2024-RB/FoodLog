@@ -278,6 +278,50 @@ final class TextRecognitionTests: XCTestCase {
   }
 }
 
+/// Prüft, dass quer oder kopfüber erkannter Text waagerecht ausgerichtet
+/// wird (Ursprung unten links wie bei Vision).
+final class TextRotationTests: XCTestCase {
+  func testDominantDirection() {
+    XCTAssertEqual(
+      TextRotation.dominant(directions: [CGVector(dx: 0.5, dy: 0.01), CGVector(dx: 0.2, dy: 0)]),
+      .upright)
+    XCTAssertEqual(
+      TextRotation.dominant(directions: [CGVector(dx: 0, dy: 0.4), CGVector(dx: 0.01, dy: 0.1)]),
+      .runsUp)
+    XCTAssertEqual(TextRotation.dominant(directions: [CGVector(dx: 0, dy: -0.3)]), .runsDown)
+    XCTAssertEqual(TextRotation.dominant(directions: [CGVector(dx: -0.3, dy: 0)]), .upsideDown)
+    XCTAssertEqual(TextRotation.dominant(directions: []), .upright)
+  }
+
+  func testRotatedReadingDirectionPointsRight() {
+    for (rotation, start, end) in [
+      (TextRotation.runsUp, CGPoint(x: 0.2, y: 0.1), CGPoint(x: 0.2, y: 0.6)),
+      (TextRotation.runsDown, CGPoint(x: 0.8, y: 0.9), CGPoint(x: 0.8, y: 0.4)),
+      (TextRotation.upsideDown, CGPoint(x: 0.9, y: 0.7), CGPoint(x: 0.3, y: 0.7)),
+    ] {
+      let from = rotation.rotated(start)
+      let to = rotation.rotated(end)
+      XCTAssertGreaterThan(to.x, from.x)
+      XCTAssertEqual(to.y, from.y, accuracy: 1e-9)
+    }
+    XCTAssertEqual(TextRotation.upright.rotated(CGPoint(x: 0.3, y: 0.4)), CGPoint(x: 0.3, y: 0.4))
+  }
+
+  func testBoxOfTextRunningUp() {
+    // Zeile im Bild senkrecht am linken Rand, von unten nach oben gelesen:
+    // auf der gedrehten Seite steht sie oben und waagerecht.
+    let box = TextRotation.runsUp.box(corners: [
+      CGPoint(x: 0.05, y: 0.2), CGPoint(x: 0.05, y: 0.7),
+      CGPoint(x: 0.1, y: 0.2), CGPoint(x: 0.1, y: 0.7),
+    ])
+    XCTAssertEqual(box.minX, 0.2, accuracy: 1e-9)
+    XCTAssertEqual(box.width, 0.5, accuracy: 1e-9)
+    XCTAssertEqual(box.minY, 0.9, accuracy: 1e-9)
+    XCTAssertEqual(box.height, 0.05, accuracy: 1e-9)
+    XCTAssertEqual(TextRotation.upright.box(corners: []), .zero)
+  }
+}
+
 /// Prüft Begrenzung und Dateinamen der gescannten Kochbuchseiten.
 final class DocumentScanPagesTests: XCTestCase {
   func testKeepsAtMostSixPages() {

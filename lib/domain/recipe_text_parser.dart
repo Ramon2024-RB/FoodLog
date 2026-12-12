@@ -9,6 +9,7 @@ library;
 
 import '../data/models/recipe.dart';
 import 'english_quantities.dart';
+import 'line_breaks.dart';
 import 'quantity.dart';
 import 'recipe_language.dart';
 import 'units.dart';
@@ -79,6 +80,11 @@ class RecipeDraft {
 
 enum _Section { prelude, ingredients, steps, notes }
 
+/// Art eines Absatzes (Zeilen zwischen zwei Leerzeilen): eine Zutatenliste
+/// (auch ohne Überschrift, z. B. eine Spalte einer Kochbuchseite),
+/// Fließtext oder etwas anderes.
+enum _Block { ingredients, prose, other }
+
 /// Eine bereinigte Zeile. [number] ist die Nummer eines Schritts („1.“,
 /// „Schritt 2“, „3️⃣“), [marked] steht für ein Aufzählungszeichen oder ein
 /// Emoji am Anfang.
@@ -95,8 +101,10 @@ abstract final class RecipeTextParser {
   /// englischen Überschriften, Einheiten und Angaben erkannt; die Mengen
   /// bleiben dabei unverändert (umgerechnet wird in
   /// `metric_conversion.dart`).
-  static RecipeDraft parse(String text) =>
-      _Parser(_prepare(text), RecipeLanguages.detect(text)).run();
+  static RecipeDraft parse(String text) {
+    final language = RecipeLanguages.detect(text);
+    return _Parser(_prepare(text, language), language).run();
+  }
 
   // ---------------------------------------------------------------------
   // Vorbereitung: Störzeilen entfernen, Zeichen vereinheitlichen,
@@ -104,7 +112,7 @@ abstract final class RecipeTextParser {
   // ---------------------------------------------------------------------
 
   /// Zeilen in Reihenfolge; `null` steht für eine Leerzeile (Absatz).
-  static List<_Line?> _prepare(String text) {
+  static List<_Line?> _prepare(String text, RecipeLanguage language) {
     final result = <_Line?>[];
     for (final raw in text.split(RegExp(r'\r\n|\r|\n'))) {
       final line = _clean(raw);
@@ -118,7 +126,11 @@ abstract final class RecipeTextParser {
     while (result.isNotEmpty && result.last == null) {
       result.removeLast();
     }
-    return _joinHyphenated(result);
+    return _joinHyphenated(
+      result,
+      english: language == RecipeLanguage.english,
+      context: text,
+    );
   }
 
   static final RegExp _keycap = RegExp('(\\d)\uFE0F?\u20E3');
@@ -229,37 +241,30 @@ abstract final class RecipeTextParser {
     return _Line(text, marked: emojiFirst);
   }
 
-  static const Set<String> _conjunctions = {'und', 'oder', 'bzw', 'sowie'};
-
   /// Führt am Zeilenende getrennte Wörter zusammen: „Zwie-“ + „beln“ wird
-  /// „Zwiebeln“, „Vanille-“ + „Zucker“ wird „Vanille-Zucker“. „Obst- und
-  /// Gemüse…“ bleibt getrennt.
-  static List<_Line?> _joinHyphenated(List<_Line?> lines) {
+  /// „Zwiebeln“, „Vanille-“ + „Zucker“ wird „Vanille-Zucker“, „sun-“ +
+  /// „dried“ bleibt „sun-dried“. „Obst- und Gemüse…“ bleibt getrennt
+  /// (siehe [LineBreaks.joinHyphenated]).
+  static List<_Line?> _joinHyphenated(
+    List<_Line?> lines, {
+    required bool english,
+    required String context,
+  }) {
     final result = <_Line?>[];
     for (final line in lines) {
       final previous = result.lastOrNull;
       if (line != null &&
           previous != null &&
           line.number == null &&
-          !line.marked &&
-          RegExp(r'\p{L}-$', unicode: true).hasMatch(previous.text)) {
-        final firstWord = line.text.split(' ').first;
-        final startsLower = RegExp(
-          r'^\p{Ll}',
-          unicode: true,
-        ).hasMatch(line.text);
-        final startsUpper = RegExp(
-          r'^\p{Lu}',
-          unicode: true,
-        ).hasMatch(line.text);
-        if (startsLower &&
-            !_conjunctions.contains(firstWord.replaceAll('.', ''))) {
-          previous.text =
-              previous.text.substring(0, previous.text.length - 1) + line.text;
-          continue;
-        }
-        if (startsUpper) {
-          previous.text += line.text;
+          !line.marked) {
+        final joined = LineBreaks.joinHyphenated(
+          previous.text,
+          line.text,
+          english: english,
+          context: context,
+        );
+        if (joined != null) {
+          previous.text = joined;
           continue;
         }
       }
@@ -311,15 +316,39 @@ class _Parser {
   /// Die letzte Notiz darf durch eine Folgezeile ergänzt werden.
   bool noteOpen = false;
 
+  /// Der Abschnitt Zutaten wurde mit einer Überschrift eröffnet.
+  bool ingredientsByHeading = false;
+
+  /// Der aktuelle Absatz ist überwiegend eine Zutatenliste.
+  bool paragraphOfIngredients = false;
+
+  /// Die Zutatenliste des aktuellen Absatzes hat begonnen; Zeilen ohne
+  /// Menge zählen darin auch dann als Zutat, wenn sie länger sind.
+  bool ingredientBlock = false;
+
+  /// Der Rest des aktuellen Absatzes ist eine Notiz: eine Einleitung vor
+  /// den Zutaten oder ein Hinweis wie „VEGAN VERSION …“ oder „TIP …“.
+  bool noteParagraph = false;
+
+  /// Die Zeilen der Notiz werden zu einem Absatz verbunden (umbrochener
+  /// Fließtext).
+  bool joinNoteLines = false;
+
   RecipeDraft run() {
     var index = _readTitle();
+    var paragraphStart = true;
     for (; index < lines.length; index++) {
       final line = lines[index];
       if (line == null) {
         _paragraph();
-      } else {
-        _handle(line);
+        paragraphStart = true;
+        continue;
       }
+      if (paragraphStart) {
+        _startParagraph(index);
+        paragraphStart = false;
+      }
+      _handle(line);
     }
     return RecipeDraft(
       title: title,
@@ -363,7 +392,30 @@ class _Parser {
         index++;
       }
     }
+    // Untertitel in Großbuchstaben, z. B. der englische Name unter einem
+    // Originaltitel; er kommt als erste Zeile in die Notizen.
+    var next = index;
+    if (next < lines.length && lines[next] == null) next++;
+    if (next < lines.length && _isSubtitle(lines[next]!)) {
+      notes.add(lines[next]!.text);
+      index = next + 1;
+    }
     return index;
+  }
+
+  bool _isSubtitle(_Line line) {
+    final text = line.text;
+    if (line.number != null || line.marked) return false;
+    if (!RegExp(r'\p{Lu}{2}', unicode: true).hasMatch(text)) return false;
+    if (text != text.toUpperCase()) return false;
+    final words = _words(text);
+    if (words.length < 2 || words.length > 12) return false;
+    if (_Classify.endsSentence(text) || text.endsWith(':')) return false;
+    if (_Meta.isMeta(text) || _Headings.of(text) != null) return false;
+    if (_Headings.isGroupWord(text) || _Headings.isGroupPhrase(text)) {
+      return false;
+    }
+    return !_isIngredient(text) && !_isQuantityStart(text);
   }
 
   bool _isTitleCandidate(_Line line) {
@@ -398,11 +450,162 @@ class _Parser {
     return _Classify.ingredientText(text);
   }
 
+  /// Beginnt mit einer Menge („2 slices …“, „250 g …“, „2–3 tbsp …“),
+  /// nicht aber mit einer Zeit, Temperatur oder Größe.
+  bool _startsWithAmount(String text) {
+    final line = Quantities.parseLine(
+      english ? EnglishQuantities.normalizeAmount(text) : text,
+    );
+    if (line.amount == null) return false;
+    final name = line.name.trim();
+    return RegExp(r'^(?:\p{L}|\()', unicode: true).hasMatch(name) &&
+        !_Classify.isMeasureWord(name);
+  }
+
+  /// Zeile, die wie eine Zutat aussieht oder mit einer Menge beginnt.
+  bool _isIngredientLike(String text) =>
+      _startsWithAmount(text) || _isIngredient(text) || _isQuantityStart(text);
+
+  // ----- Absätze ---------------------------------------------------------
+
+  /// Zeilen des Absatzes ab [start] bis zur nächsten Leerzeile.
+  List<_Line> _paragraphFrom(int start) {
+    final paragraph = <_Line>[];
+    for (var index = start; index < lines.length; index++) {
+      final line = lines[index];
+      if (line == null) break;
+      paragraph.add(line);
+    }
+    return paragraph;
+  }
+
+  /// Ordnet einen Absatz ein. Eine Zutatenliste hat überwiegend Zeilen mit
+  /// Mengenangabe und kaum ganze Sätze; Fließtext hat lange Zeilen ohne
+  /// Mengen. Absätze mit Schrittnummern sind weder noch.
+  _Block _classify(List<_Line> paragraph) {
+    if (paragraph.any((line) => line.number != null)) return _Block.other;
+    final texts = [
+      for (final line in paragraph)
+        if (line.text.isNotEmpty) line.text,
+    ];
+    if (texts.isEmpty) return _Block.other;
+    final ingredientLike = texts.where(_isIngredientLike).length;
+    final sentences = texts
+        .where(
+          (text) =>
+              !_isIngredientLike(text) &&
+              _Classify.endsSentence(text) &&
+              _words(text).length >= 6,
+        )
+        .length;
+    if (texts.length >= 3 &&
+        ingredientLike >= 2 &&
+        ingredientLike >= texts.length * 0.5 &&
+        sentences <= texts.length * 0.25) {
+      return _Block.ingredients;
+    }
+    final words = texts.fold(0, (sum, text) => sum + _words(text).length);
+    if (words >= 12 &&
+        ingredientLike <= texts.length * 0.3 &&
+        texts.every((text) => _Headings.of(text) == null)) {
+      return _Block.prose;
+    }
+    return _Block.other;
+  }
+
+  /// Umbrochener Fließtext: Die meisten Zeilen enden nicht mit einem
+  /// Satzzeichen, sondern laufen in der nächsten Zeile weiter.
+  static bool _isWrapped(List<_Line> paragraph) {
+    if (paragraph.length < 2) return true;
+    final open = paragraph
+        .take(paragraph.length - 1)
+        .where((line) => !_Classify.endsSentence(line.text))
+        .length;
+    return open * 2 >= paragraph.length - 1;
+  }
+
+  /// Nach dem Absatz ab [start] folgt eine Zutatenliste oder die
+  /// Überschrift der Zutaten.
+  bool _ingredientsFollow(int start) {
+    var paragraphStart = true;
+    for (var index = start; index < lines.length; index++) {
+      final line = lines[index];
+      if (line == null) {
+        paragraphStart = true;
+        continue;
+      }
+      if (index > start && paragraphStart) {
+        if (_classify(_paragraphFrom(index)) == _Block.ingredients) {
+          return true;
+        }
+      }
+      paragraphStart = false;
+      if (line.number == null &&
+          _Headings.of(line.text)?.section == _Section.ingredients) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Stellt zu Beginn eines Absatzes fest, wohin er gehört: Eine
+  /// Zutatenliste ohne Überschrift eröffnet die Zutaten, Fließtext vor den
+  /// Zutaten ist eine Einleitung (Notiz), Fließtext nach den Zutaten die
+  /// Zubereitung.
+  void _startParagraph(int start) {
+    paragraphOfIngredients = false;
+    ingredientBlock = false;
+    noteParagraph = false;
+    joinNoteLines = false;
+    final paragraph = _paragraphFrom(start);
+    switch (_classify(paragraph)) {
+      case _Block.ingredients:
+        paragraphOfIngredients = true;
+        // Beginnt der Absatz mit einem Satz („Ein schneller Kuchen.“), wird
+        // erst an der ersten Zutat gewechselt (siehe [_prelude]).
+        final first = paragraph.first;
+        final startsWithIngredient =
+            first.number == null &&
+            (_fitsIngredientBlock(first.text) ||
+                _Headings.isGroupTitle(first.text) ||
+                _Headings.of(first.text)?.section == _Section.ingredients);
+        if (section == _Section.ingredients ||
+            (startsWithIngredient &&
+                (section == _Section.prelude ||
+                    (section == _Section.steps &&
+                        ingredients.isEmpty &&
+                        !hasStepsHeading)))) {
+          section = _Section.ingredients;
+          ingredientBlock = true;
+        }
+      case _Block.prose:
+        final beforeIngredients =
+            ingredients.isEmpty &&
+            (section == _Section.prelude ||
+                (section == _Section.ingredients && !ingredientsByHeading));
+        if (beforeIngredients && _ingredientsFollow(start)) {
+          noteParagraph = true;
+          joinNoteLines = _isWrapped(paragraph);
+        } else if (section == _Section.ingredients &&
+            ingredients.any((entry) => !entry.isHeading) &&
+            !hasStepsHeading) {
+          // Zubereitung ohne Überschrift nach einer Zutatenliste.
+          section = _Section.steps;
+          ingredientOpen = false;
+        }
+      case _Block.other:
+        break;
+    }
+  }
+
   // ----- Zeilen ----------------------------------------------------------
 
   void _paragraph() {
     ingredientOpen = false;
     noteOpen = false;
+    ingredientBlock = false;
+    noteParagraph = false;
+    joinNoteLines = false;
     if (section == _Section.steps) stepLines.add(null);
   }
 
@@ -418,13 +621,33 @@ class _Parser {
     if (heading != null && !timeAfterColon) {
       if (heading.rest.isEmpty) _readMeta(text);
       section = heading.section;
+      ingredientsByHeading = heading.section == _Section.ingredients;
       ingredientOpen = false;
       noteOpen = false;
+      ingredientBlock = ingredientsByHeading && paragraphOfIngredients;
+      noteParagraph = false;
       if (heading.rest.isNotEmpty) _handle(_Line(heading.rest));
       return;
     }
     // Angaben wie Zeit, „Ergibt“, Schwierigkeit oder Nährwerte.
     if (line.number == null && _readMeta(text)) return;
+    // Hinweis mit vorangestelltem Stichwort in Großbuchstaben („VEGAN
+    // VERSION Statt …“, „TIP …“): Der Rest des Absatzes ist eine Notiz.
+    if (line.number == null && !noteParagraph && _Headings.isRunInNote(text)) {
+      noteParagraph = true;
+      joinNoteLines = true;
+      noteOpen = false;
+      ingredientOpen = false;
+    }
+    if (noteParagraph) {
+      if (joinNoteLines && noteOpen && notes.isNotEmpty) {
+        notes.last = '${notes.last} $text';
+      } else {
+        _note(text);
+      }
+      noteOpen = true;
+      return;
+    }
 
     switch (section) {
       case _Section.prelude:
@@ -469,6 +692,7 @@ class _Parser {
     final text = line.text;
     if (_isIngredient(text) || _Headings.isGroupTitle(text)) {
       section = _Section.ingredients;
+      ingredientBlock = paragraphOfIngredients;
       _ingredient(line);
       return;
     }
@@ -508,6 +732,12 @@ class _Parser {
         ..add(IngredientEntry.item(_ingredientText(lastIngredientRaw)));
       return;
     }
+    if (ingredientBlock && line.number == null && _fitsIngredientBlock(text)) {
+      ingredients.add(IngredientEntry.item(_ingredientText(text)));
+      lastIngredientRaw = text;
+      ingredientOpen = true;
+      return;
+    }
     if (!hasStepsHeading &&
         !_isIngredient(text) &&
         _Classify.isStepLike(text)) {
@@ -534,8 +764,24 @@ class _Parser {
     ingredientOpen = true;
   }
 
+  /// Zeile einer erkannten Zutatenliste: mit Menge vorn, sonst ohne
+  /// Satzende und wie eine Zutat oder kurz („salt and freshly ground black
+  /// pepper“).
+  bool _fitsIngredientBlock(String text) =>
+      _startsWithAmount(text) ||
+      (!_Classify.endsSentence(text) &&
+          (_isIngredient(text) ||
+              _isQuantityStart(text) ||
+              _words(text).length <= 6));
+
   /// Fortsetzung der letzten Zutat in der nächsten Zeile.
   bool _isContinuation(String text) {
+    // Eine offene Klammer („… (any sturdy bread“) läuft weiter.
+    if ('('.allMatches(lastIngredientRaw).length >
+            ')'.allMatches(lastIngredientRaw).length &&
+        !_startsWithAmount(text)) {
+      return true;
+    }
     if (!english) return _Classify.isContinuation(text, lastIngredientRaw);
     if (!RegExp(r'^(?:\p{Ll}|\()', unicode: true).hasMatch(text)) return false;
     if (_isQuantityStart(text) ||
@@ -591,6 +837,7 @@ class _Parser {
   static List<String> _assembleSteps(List<_Line?> lines) {
     final numbered =
         lines.where((line) => line != null && line.number != null).length >= 2;
+    final byParagraph = !numbered && _wrappedParagraphs(lines);
     final steps = <String>[];
     var open = false;
     for (final line in lines) {
@@ -608,13 +855,51 @@ class _Parser {
             ? line.text
             : '${steps.last} ${line.text}';
       }
-      open = numbered || !_Classify.endsSentence(line.text);
+      open = numbered || byParagraph || !_Classify.endsSentence(line.text);
       if (!numbered && line.text.isEmpty) open = true;
     }
     return [
       for (final step in steps)
         if (step.trim().isNotEmpty) step.replaceAll(RegExp(r'\s+'), ' ').trim(),
     ];
+  }
+
+  /// Die Zubereitung besteht aus mehreren Absätzen umbrochenen Fließtexts
+  /// (Kochbuchseite): Dann ist jeder Absatz ein Schritt, auch wenn ein Satz
+  /// am Zeilenende aufhört. Voraussetzung: Die meisten Zeilen laufen in der
+  /// nächsten weiter, und die Absätze enden mit einem Satzende.
+  static bool _wrappedParagraphs(List<_Line?> lines) {
+    var paragraphs = 0;
+    var closed = 0;
+    var breaks = 0;
+    var open = 0;
+    _Line? previous;
+    void close() {
+      if (previous != null && _Classify.endsSentence(previous!.text)) {
+        closed++;
+      }
+      previous = null;
+    }
+
+    for (final line in lines) {
+      if (line == null) {
+        close();
+        continue;
+      }
+      if (line.text.isEmpty) continue;
+      if (previous == null) {
+        paragraphs++;
+      } else {
+        breaks++;
+        if (!_Classify.endsSentence(previous!.text)) open++;
+      }
+      previous = line;
+    }
+    close();
+    return paragraphs >= 2 &&
+        closed == paragraphs &&
+        breaks > 0 &&
+        open * 2 >= breaks;
   }
 
   /// Gesamtzeit vor Zubereitungszeit vor der Summe der Teilzeiten.
@@ -656,11 +941,34 @@ abstract final class _Headings {
   );
   static final RegExp _notes = RegExp(
     r'^(?:mein |unser )?(?:tipps?|hinweise?|notizen?|anmerkung(?:en)?|'
-    r'variante(?:n)?|serviervorschlag|dazu passt)\b|'
+    r'(?:vegetarische |vegane )?variante(?:n)?|serviervorschlag|dazu passt)\b|'
     r'^(?:my |cook.?s )?(?:notes?|tips?|variations?|storage|to store|'
-    r'make ahead|serving suggestions?)\b',
+    r'make ahead|serving suggestions?)\b|'
+    r'^(?:veggie|vegetarian|vegan|gluten-free|dairy-free) '
+    r'(?:version|variation|option|alternative)\b',
     caseSensitive: false,
   );
+
+  // Stichwort eines Hinweises in Großbuchstaben am Anfang eines Absatzes,
+  // dem der Text in derselben Zeile folgt („VEGAN VERSION Statt …“,
+  // „TIP Den Teig …“). „TO SERVE“ gehört nicht dazu: Es leitet Zutaten oder
+  // einen Schritt ein.
+  static final RegExp _runInNote = RegExp(
+    r'^(?:(?:VEGGIE|VEGETARIAN|VEGAN|GLUTEN-FREE|DAIRY-FREE)\s+'
+    r'(?:VERSION|VARIATION|OPTION|ALTERNATIVE)|(?:COOK.?S\s+)?(?:TIPS?|NOTES?|'
+    r'VARIATIONS?)|TIPPS?|HINWEISE?|(?:VEGETARISCHE\s+|VEGANE\s+)?VARIANTEN?)'
+    r'(?:\s*[:.\-–—]\s*|\s+)(?=\S)',
+  );
+
+  /// Hinweis mit vorangestelltem Stichwort in Großbuchstaben.
+  static bool isRunInNote(String text) {
+    final match = _runInNote.firstMatch(text);
+    if (match == null) return false;
+    // Der Text danach ist nicht selbst in Großbuchstaben (sonst ist es eine
+    // Überschrift wie „TIPS AND TRICKS“).
+    final rest = text.substring(match.end);
+    return rest != rest.toUpperCase() && _words(rest).length >= 2;
+  }
 
   /// Abschnitt und Resttext hinter einem Doppelpunkt („Tipp: Statt …“),
   /// oder `null`, wenn die Zeile keine Überschrift ist.
@@ -707,6 +1015,31 @@ abstract final class _Headings {
   /// „Füllung“, „Würzige Marinade“).
   static bool isGroupWord(String text) => _groupWords.hasMatch(text.trim());
 
+  static final RegExp _groupPhrase = RegExp(
+    r'^(?:für (?:den|die|das|eine?n?)\b|außerdem$|zum (?:servieren|garnieren|bestreuen)$|zusätzlich$|'
+    r'for (?:the|a|an)\b|to (?:serve|garnish|finish|decorate)$|'
+    r'for (?:serving|garnish|decorating)$)',
+    caseSensitive: false,
+  );
+
+  /// Zwischenüberschrift in Worten („Für den Teig“, „TO SERVE“, „FILLING“),
+  /// unabhängig von der Schreibweise.
+  static bool isGroupPhrase(String text) {
+    final clean = _stripColon(text);
+    if (_groupPhrase.hasMatch(clean)) return true;
+    final words = _words(clean);
+    return words.isNotEmpty &&
+        words.length <= 2 &&
+        _groupWords.hasMatch(
+          words
+              .map(
+                (word) =>
+                    word[0].toUpperCase() + word.substring(1).toLowerCase(),
+              )
+              .join(' '),
+        );
+  }
+
   /// Zwischenüberschrift in den Zutaten: „Für den Teig:“, „Teig:“,
   /// „FÜLLUNG“ oder „Außerdem“.
   static bool isGroupTitle(String text) {
@@ -714,14 +1047,7 @@ abstract final class _Headings {
     final words = _words(text);
     if (words.isEmpty || words.length > 6) return false;
     if (text.endsWith(':')) return true;
-    if (RegExp(
-      r'^(?:für (?:den|die|das|eine?n?)\b|außerdem$|zum (?:servieren|garnieren|bestreuen)$|zusätzlich$|'
-      r'for (?:the|a|an)\b|to (?:serve|garnish|finish|decorate)$|'
-      r'for (?:serving|garnish|decorating)$)',
-      caseSensitive: false,
-    ).hasMatch(text)) {
-      return true;
-    }
+    if (_groupPhrase.hasMatch(text)) return true;
     // Großbuchstaben wie in Kochbüchern („TEIG“, „FÜR DIE FÜLLUNG“).
     return text.length >= 4 &&
         text == text.toUpperCase() &&
@@ -845,7 +1171,19 @@ abstract final class _Meta {
     caseSensitive: false,
   );
 
+  // „FOR 4“, „Für 4“, „for 4–6 people“: nur als ganze Zeile.
+  static final RegExp _forCount = RegExp(
+    r'^(?:for|für)\s+(\d{1,3})(?:\s*(?:[-–]|to|bis)\s*\d{1,3})?'
+    r'(?:\s+(?:people|persons|servings|personen|portionen))?\s*:?$',
+    caseSensitive: false,
+  );
+
   static ({int count, YieldUnit unit})? _englishYield(String text) {
+    final forCount = _forCount.firstMatch(text);
+    if (forCount != null) {
+      final count = int.parse(forCount[1]!);
+      return count > 0 ? (count: count, unit: YieldUnit.portions) : null;
+    }
     final match = _englishYieldPattern.firstMatch(text);
     if (match == null || _words(text).length > 8) return null;
     final label = match[1]!.toLowerCase();
@@ -1049,6 +1387,20 @@ abstract final class _Classify {
     r'stufe|cm|mm|%|x\b|mal\b|tage?n?\b|wochen?)',
     caseSensitive: false,
   );
+
+  // Englische Wörter nach einer Zahl, die keine Zutat einleiten („350
+  // degrees“, „20 minutes“, „9-inch pan“).
+  static final RegExp _englishMeasureWord = RegExp(
+    r'^(?:-?inch|in\.|º|degrees?|deg\b|f\b|c\b|minutes?|hours?|hrs?\b|'
+    r'seconds?|secs?\b|times\b)',
+    caseSensitive: false,
+  );
+
+  /// Zeit, Temperatur oder Größe nach einer Zahl („180 Grad“, „20
+  /// minutes“), keine Zutat.
+  static bool isMeasureWord(String name) =>
+      _notIngredientAfterNumber.hasMatch(name) ||
+      _englishMeasureWord.hasMatch(name);
 
   /// Beginnt mit einer unbestimmten Menge wie „etwas“, „eine Prise“ oder
   /// „zwei Zwiebeln“.

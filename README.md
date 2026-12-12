@@ -106,10 +106,14 @@ Der native Teil liegt in `ios/Runner/`:
   `VNRecognizeTextRequest` (`.accurate`, de-DE und en-US, Sprachkorrektur)
   auf einer Hintergrund-Queue. Liefert je Bild Zeilen mit normierter Lage,
   Ursprung oben links (Vision rechnet von unten links; Umrechnung in
-  `topLeftBox`, getestet in `RunnerTests`). Die Lesereihenfolge (Spalten,
-  Tabellen, Absätze) bildet `lib/domain/text_layout.dart`, die Zuordnung zu
-  den Rezeptfeldern `lib/domain/recipe_text_parser.dart`. Ohne Kanal (z. B.
-  Android) wird „Aus Foto oder Screenshot“ ausgeblendet.
+  `topLeftBox`, getestet in `RunnerTests`). Steht der Text im Bild quer
+  oder auf dem Kopf, dreht `TextRotation` die Lagen in Leserichtung. Die
+  Lesereihenfolge (Spalten, Tabellen, Absätze, hängender Einzug umbrochener
+  Zutaten) bildet `lib/domain/text_layout.dart`, die Zuordnung zu den
+  Rezeptfeldern `lib/domain/recipe_text_parser.dart` (auch Zutatenlisten
+  ohne Überschrift, ein Schritt je Absatz, Einleitung und Hinweise wie
+  „TIP“ oder „VEGAN VERSION“ als Notiz). Ohne Kanal (z. B. Android) wird
+  „Aus Foto oder Screenshot“ ausgeblendet.
 - `DocumentScanner.swift`: Methoden `scanAvailability` und `scanDocument` im
   selben Kanal. Zeigt `VNDocumentCameraViewController` über dem
   Flutter-ViewController, schreibt höchstens 6 Seiten einzeln als JPEG
@@ -141,8 +145,10 @@ geänderten Tabellen auch im Swift-Code nachgezogen werden.
    Ablehnen → Hinweis mit „Einstellungen öffnen“. Im Flugmodus muss die
    Erkennung weiter funktionieren.
 8. Rezepte → „+“ → „Aus Foto oder Screenshot“ im Flugmodus: Screenshot eines
-   Rezepttexts, ein Foto einer Kochbuchseite (auch zweispaltig, auch im
-   Querformat aufgenommen) und zwei Screenshots nacheinander. Erwartet:
+   Rezepttexts, ein Foto einer Kochbuchseite (auch zweispaltig ohne
+   Überschriften mit Einleitung und eingerückten Folgezeilen der Zutaten,
+   auch im Querformat aufgenommen) und zwei Screenshots nacheinander.
+   Erwartet:
    Editor mit Hinweis „Automatisch erkannt – bitte prüfen.“, Zutaten und
    Schritte in richtiger Reihenfolge, nichts gespeichert bis „Speichern“.
    Ein Bild ohne Text ergibt „Auf dem Bild wurde kein Text erkannt.“

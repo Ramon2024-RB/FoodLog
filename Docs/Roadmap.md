@@ -9,7 +9,9 @@ Die folgenden Neuerungen sind für die Zeit nach dem Release vorgesehen.
   Texterkennung ausschließlich auf dem Gerät (Apple Vision, ohne Netzwerk). Quellen: Bilder
   aus der Fotomediathek (bis zu 4, z. B. Screenshots aus Rezept-Apps oder sozialen Netzwerken,
   Fotos von Kochbuchseiten) und eingefügter Text. FoodLog ordnet Titel, Zutaten und Zubereitung
-  zu und füllt den Rezept-Editor vor; gespeichert wird erst nach Prüfung durch die Person.
+  zu (auch zweispaltige Seiten ohne Überschriften: Zutatenspalte mit umbrochenen Zeilen, ein
+  Schritt je Absatz, Einleitung und Hinweise als Notiz) und füllt den Rezept-Editor vor;
+  gespeichert wird erst nach Prüfung durch die Person.
   Kein Import über Links von Rezeptseiten (bewusst ausgeschlossen, die App bleibt ohne
   Netzwerkzugriff).
 - **Kamera-Dokumentenscan für Rezepte** (Schritt 2)

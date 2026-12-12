@@ -143,6 +143,115 @@ void main() {
       ]);
     });
 
+    test('hängender Einzug: Folgezeilen gehören zur Zutat davor', () {
+      final lines = [
+        _line('2 avocados, halved and', 0.1, 0.20, width: 0.3),
+        _line('stoned', 0.12, 0.22, width: 0.1),
+        _line('salt and freshly ground black', 0.1, 0.24, width: 0.31),
+        _line('pepper', 0.12, 0.26, width: 0.08),
+        _line('1 tomato, sliced', 0.1, 0.28, width: 0.2),
+        // Rechtsbündige Menge, keine Folgezeile.
+        _line('2 eggs', 0.12, 0.30, width: 0.1),
+      ];
+      expect(TextLayout.order(lines), [
+        '2 avocados, halved and stoned',
+        'salt and freshly ground black pepper',
+        '1 tomato, sliced',
+        '2 eggs',
+      ]);
+    });
+
+    test('zentrierte Zeilen werden nicht verbunden', () {
+      final lines = [
+        _line('Mehl', 0.45, 0.20, width: 0.1),
+        _line('Zucker und Vanille', 0.35, 0.22, width: 0.3),
+        _line('Salz', 0.45, 0.24, width: 0.1),
+        _line('etwas Butter', 0.4, 0.26, width: 0.2),
+      ];
+      expect(TextLayout.order(lines), [
+        'Mehl',
+        'Zucker und Vanille',
+        'Salz',
+        'etwas Butter',
+      ]);
+    });
+
+    test('Einleitung über beide Spalten bleibt ein Absatz', () {
+      final lines = [
+        _line('Kartoffelpuffer', 0.3, 0.05, width: 0.4, height: 0.035),
+        for (var row = 0; row < 4; row++)
+          _line(
+            'Einleitung Zeile ${row + 1} über die ganze Breite',
+            0.1,
+            0.12 + row * 0.022,
+            width: 0.8,
+            height: 0.016,
+          ),
+        _line('500 g Kartoffeln', 0.1, 0.25, width: 0.25),
+        _line('1 Zwiebel', 0.1, 0.275, width: 0.2),
+        _line('2 Eier', 0.1, 0.30, width: 0.2),
+        _line('Kartoffeln reiben und', 0.45, 0.25, width: 0.4),
+        _line('ausdrücken. Mit Zwiebel', 0.45, 0.275, width: 0.4),
+        _line('und Eiern mischen.', 0.45, 0.30, width: 0.3),
+      ];
+      expect(TextLayout.order(lines), [
+        'Kartoffelpuffer',
+        '',
+        'Einleitung Zeile 1 über die ganze Breite',
+        'Einleitung Zeile 2 über die ganze Breite',
+        'Einleitung Zeile 3 über die ganze Breite',
+        'Einleitung Zeile 4 über die ganze Breite',
+        '',
+        '500 g Kartoffeln',
+        '1 Zwiebel',
+        '2 Eier',
+        '',
+        'Kartoffeln reiben und',
+        'ausdrücken. Mit Zwiebel',
+        'und Eiern mischen.',
+      ]);
+    });
+
+    test('Fließtext: kurze Zeile mit Satzende schließt einen Absatz', () {
+      final lines = [
+        _line(
+          'Den Teig in eine gefettete Form geben und',
+          0.1,
+          0.10,
+          width: 0.8,
+        ),
+        _line(
+          'glatt streichen, dann eine Stunde gehen lassen.',
+          0.1,
+          0.12,
+          width: 0.79,
+        ),
+        _line('Im Ofen backen.', 0.1, 0.14, width: 0.25),
+        _line(
+          'Den Kuchen aus der Form lösen und vor dem',
+          0.1,
+          0.16,
+          width: 0.8,
+        ),
+        _line(
+          'Anschneiden vollständig abkühlen lassen, am besten',
+          0.1,
+          0.18,
+          width: 0.8,
+        ),
+        _line('auf einem Gitter.', 0.1, 0.20, width: 0.3),
+      ];
+      expect(TextLayout.order(lines), [
+        'Den Teig in eine gefettete Form geben und',
+        'glatt streichen, dann eine Stunde gehen lassen.',
+        'Im Ofen backen.',
+        '',
+        'Den Kuchen aus der Form lösen und vor dem',
+        'Anschneiden vollständig abkühlen lassen, am besten',
+        'auf einem Gitter.',
+      ]);
+    });
+
     test('leere Zeilen werden ignoriert', () {
       expect(TextLayout.order([_line('  ', 0.1, 0.1)]), isEmpty);
       expect(TextLayout.order(const []), isEmpty);

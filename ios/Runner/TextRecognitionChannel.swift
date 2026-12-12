@@ -17,9 +17,12 @@ import Vision
 ///
 /// Rückgabe je Bild: Liste von Zeilen `{text, x, y, width, height}`. Die
 /// Werte sind normiert (0…1) mit Ursprung **oben links**; Vision liefert
-/// den Ursprung unten links, umgerechnet wird in `topLeftBox(_:)`. Die
-/// Lesereihenfolge (Spalten, Tabellen, Absätze) bestimmt die Dart-Seite in
-/// lib/domain/text_layout.dart.
+/// den Ursprung unten links, umgerechnet wird in `topLeftBox(_:)`. Steht der
+/// Text im Bild quer oder auf dem Kopf (Foto ohne passende
+/// Ausrichtungsangabe), werden die Lagen so gedreht, dass die Zeilen
+/// waagerecht von links nach rechts laufen (`TextRotation`). Die
+/// Lesereihenfolge (Spalten, Tabellen, Absätze, Einzüge) bestimmt die
+/// Dart-Seite in lib/domain/text_layout.dart.
 @MainActor
 final class TextRecognitionChannel {
   private let channel: FlutterMethodChannel
@@ -132,11 +135,12 @@ final class TextRecognitionChannel {
       url: url, orientation: orientation(of: url), options: [:])
     try handler.perform([request])
     let observations = request.results ?? []
+    let rotation = TextRotation.dominant(in: observations)
     return observations.compactMap { observation in
       guard let candidate = observation.topCandidates(1).first else { return nil }
       let text = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !text.isEmpty else { return nil }
-      return RecognizedTextLine(text: text, box: topLeftBox(observation.boundingBox))
+      return RecognizedTextLine(text: text, box: topLeftBox(rotation.box(of: observation)))
     }
   }
 
@@ -163,6 +167,91 @@ final class TextRecognitionChannel {
       width: visible.width,
       height: visible.height
     )
+  }
+}
+
+/// Drehung, mit der erkannte Zeilen waagerecht in Leserichtung liegen.
+///
+/// Vision liest auch Text, der im Bild quer oder auf dem Kopf steht; die
+/// Lage der Zeilen bezieht sich dann auf das Bild, nicht auf die Seite.
+/// Die Leserichtung einer Zeile ergibt sich aus ihren Eckpunkten (von unten
+/// links nach unten rechts). Alle Werte sind normiert, Ursprung unten links
+/// wie bei Vision.
+enum TextRotation: Equatable, Sendable {
+  /// Text steht aufrecht; die Lagen bleiben unverändert.
+  case upright
+  /// Text läuft im Bild von unten nach oben.
+  case runsUp
+  /// Text läuft im Bild von oben nach unten.
+  case runsDown
+  /// Text steht auf dem Kopf.
+  case upsideDown
+
+  /// Überwiegende Leserichtung aller Zeilen einer Seite.
+  static func dominant(in observations: [VNRectangleObservation]) -> TextRotation {
+    dominant(
+      directions: observations.map { observation in
+        CGVector(
+          dx: observation.bottomRight.x - observation.bottomLeft.x,
+          dy: observation.bottomRight.y - observation.bottomLeft.y)
+      })
+  }
+
+  /// Überwiegende Richtung der Zeilen (je Zeile von unten links nach unten
+  /// rechts); jede Zeile zählt gleich, unabhängig von ihrer Länge.
+  static func dominant(directions: [CGVector]) -> TextRotation {
+    var sumX: CGFloat = 0
+    var sumY: CGFloat = 0
+    for direction in directions {
+      let length = (direction.dx * direction.dx + direction.dy * direction.dy).squareRoot()
+      guard length > 0 else { continue }
+      sumX += direction.dx / length
+      sumY += direction.dy / length
+    }
+    if abs(sumX) >= abs(sumY) {
+      return sumX >= 0 ? .upright : .upsideDown
+    }
+    return sumY > 0 ? .runsUp : .runsDown
+  }
+
+  /// Umschließendes Rechteck der Zeile nach der Drehung.
+  func box(of observation: VNRectangleObservation) -> CGRect {
+    guard self != .upright else { return observation.boundingBox }
+    return box(corners: [
+      observation.topLeft, observation.topRight,
+      observation.bottomLeft, observation.bottomRight,
+    ])
+  }
+
+  /// Umschließendes Rechteck der gedrehten Eckpunkte.
+  func box(corners: [CGPoint]) -> CGRect {
+    let points = corners.map(rotated)
+    guard let first = points.first else { return .zero }
+    var minX = first.x
+    var maxX = first.x
+    var minY = first.y
+    var maxY = first.y
+    for point in points {
+      minX = min(minX, point.x)
+      maxX = max(maxX, point.x)
+      minY = min(minY, point.y)
+      maxY = max(maxY, point.y)
+    }
+    return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+  }
+
+  /// Dreht einen Punkt so, dass die Leserichtung nach rechts zeigt.
+  func rotated(_ point: CGPoint) -> CGPoint {
+    switch self {
+    case .upright:
+      return point
+    case .runsUp:
+      return CGPoint(x: point.y, y: 1 - point.x)
+    case .runsDown:
+      return CGPoint(x: 1 - point.y, y: point.x)
+    case .upsideDown:
+      return CGPoint(x: 1 - point.x, y: 1 - point.y)
+    }
   }
 }
 
