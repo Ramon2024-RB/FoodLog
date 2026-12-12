@@ -18,8 +18,12 @@ import VisionKit
 ///
 /// Rückgabe: `{paths: [String], pageCount: Int}`; `pageCount` ist die Zahl
 /// gescannter Seiten, `paths` enthält höchstens `DocumentScanPages.maxPages`.
+///
+/// Das Delegate-Protokoll von VisionKit ist nicht als MainActor markiert,
+/// ruft aber immer auf dem Main-Thread auf. `@preconcurrency` übernimmt diese
+/// Zusicherung und prüft sie zur Laufzeit.
 @MainActor
-final class DocumentScanner: NSObject, VNDocumentCameraViewControllerDelegate {
+final class DocumentScanner: NSObject, @preconcurrency VNDocumentCameraViewControllerDelegate {
   /// Antwort an Flutter für den laufenden Scan; `nil`, wenn keiner läuft.
   private var pendingResult: FlutterResult?
 
