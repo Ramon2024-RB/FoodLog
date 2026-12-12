@@ -19,7 +19,9 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
 - **Rezept übernehmen** per Kamera-Scan von Kochbuchseiten (Apples
   Dokumentenscanner mit Zuschnitt, bis zu 6 Seiten), aus Foto oder Screenshot
   (bis zu 4 Bilder, z. B. ein Rezept über zwei Screenshots) oder aus
-  eingefügtem Text. Der Text wird
+  eingefügtem Text. Jeder Weg zu einem neuen Rezept (Rezepte, Ordnerseiten,
+  leerer Zustand, Heute) öffnet dieselbe Auswahl „Rezept hinzufügen“; aus
+  einem Ordner angelegte Rezepte landen in diesem Ordner. Der Text wird
   ausschließlich auf dem Gerät erkannt (Apple Vision); FoodLog ordnet Titel,
   Zutaten (mit Zwischenüberschriften), Schritte, „Ergibt“ und Zeit zu und
   öffnet den Rezept-Editor zur Prüfung. Unsichere Zeilen stehen unter „Nicht

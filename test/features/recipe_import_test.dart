@@ -5,6 +5,7 @@ import 'package:foodlog/data/recipe_storage.dart';
 import 'package:foodlog/domain/text_layout.dart';
 import 'package:foodlog/features/recipes/import/recipe_image_reader.dart';
 import 'package:foodlog/widgets/editor_sheet.dart';
+import 'package:foodlog/widgets/empty_state.dart';
 import 'package:foodlog/widgets/floating_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -51,6 +52,20 @@ Future<void> _choose(WidgetTester tester, String label) async {
   await tester.tap(_inSheet(label));
   await AppHarness.settle(tester);
 }
+
+/// Die Auswahl „Rezept hinzufügen“ ist mit allen vier Wegen offen.
+void _expectAddOptions() {
+  expect(_inSheet('Rezept hinzufügen'), findsOneWidget);
+  expect(_inSheet('Kochbuchseite scannen'), findsOneWidget);
+  expect(_inSheet('Neues Rezept'), findsOneWidget);
+  expect(_inSheet('Aus Foto oder Screenshot'), findsOneWidget);
+  expect(_inSheet('Text einfügen'), findsOneWidget);
+}
+
+/// Titelfeld des geöffneten Rezepteditors.
+Finder get _editorTitle => find
+    .descendant(of: find.byType(EditorSheet), matching: find.byType(TextField))
+    .first;
 
 /// Gespeicherte Rezepte direkt aus der Datenbank.
 Future<List<Recipe>> _storedRecipes(WidgetTester tester) async {
@@ -132,13 +147,32 @@ void main() {
     expect(_inSheet('Text einfügen'), findsOneWidget);
   });
 
-  testWidgets('leerer Zustand bietet Scan, Foto und Text an', (tester) async {
+  testWidgets('leerer Zustand hat genau einen Button, der die Auswahl '
+      'öffnet', (tester) async {
     await start(tester);
     expect(find.text('Noch keine Rezepte'), findsOneWidget);
-    expect(find.text('Rezept anlegen'), findsOneWidget);
-    expect(find.text('Kochbuchseite scannen'), findsOneWidget);
-    expect(find.text('Aus Foto oder Screenshot'), findsOneWidget);
-    expect(find.text('Text einfügen'), findsOneWidget);
+    final empty = find.byType(EmptyState);
+    expect(
+      find.descendant(
+        of: empty,
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: empty, matching: find.text('Rezept hinzufügen')),
+      findsOneWidget,
+    );
+    expect(find.text('Rezept anlegen'), findsNothing);
+    expect(find.text('Kochbuchseite scannen'), findsNothing);
+    expect(find.text('Aus Foto oder Screenshot'), findsNothing);
+    expect(find.text('Text einfügen'), findsNothing);
+
+    await tester.tap(
+      find.descendant(of: empty, matching: find.text('Rezept hinzufügen')),
+    );
+    await AppHarness.settle(tester);
+    _expectAddOptions();
   });
 
   testWidgets('Text einfügen füllt den Editor vor, gespeichert wird erst '
@@ -452,5 +486,124 @@ void main() {
       find.textContaining('Der Scan konnte nicht übernommen werden.'),
       findsOneWidget,
     );
+  });
+
+  group('Jeder Weg zu einem neuen Rezept zeigt die Auswahl', () {
+    Future<void> startToday(
+      WidgetTester tester, {
+      required bool welcome,
+    }) async {
+      harness = AppHarness.create();
+      await tester.runAsync(() async {
+        await harness.database();
+        if (!welcome) await harness.settings.hideGettingStarted();
+      });
+      await harness.pump(tester);
+    }
+
+    testWidgets('Heute: Willkommenskarte „Erstes Rezept anlegen“', (
+      tester,
+    ) async {
+      await startToday(tester, welcome: true);
+      await tester.tap(find.text('Erstes Rezept anlegen'));
+      await AppHarness.settle(tester);
+      _expectAddOptions();
+    });
+
+    testWidgets('Heute: Hero-Karte „Rezept anlegen“', (tester) async {
+      await startToday(tester, welcome: false);
+      expect(find.text('Was kochen wir heute?'), findsOneWidget);
+      await tester.tap(find.text('Rezept anlegen'));
+      await AppHarness.settle(tester);
+      _expectAddOptions();
+    });
+
+    Future<void> openFolder(WidgetTester tester, String name) async {
+      harness = AppHarness.create();
+      await tester.runAsync(() async {
+        await harness.database();
+        await harness.settings.hideGettingStarted();
+        final recipes = RecipeStorage();
+        await recipes.initialize();
+        recipes.saveFolder(
+          const RecipeFolder(id: 'f1', name: 'Suppen', parentId: null),
+        );
+      });
+      await harness.pump(tester);
+      await _openRecipes(tester);
+      await tester.tap(find.text(name).first);
+      await AppHarness.settle(tester);
+      await _openAddOptions(tester);
+      _expectAddOptions();
+    }
+
+    testWidgets('Ordner: „Neues Rezept“ belegt den Ordner vor', (tester) async {
+      await openFolder(tester, 'Suppen');
+      await _choose(tester, 'Neues Rezept');
+      expect(
+        find.descendant(
+          of: find.byType(EditorSheet),
+          matching: find.text('Suppen'),
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(_editorTitle, 'Linsensuppe');
+      await tester.pump();
+      await tester.tap(find.text('Speichern'));
+      await AppHarness.settle(tester);
+
+      final recipe = (await _storedRecipes(tester)).single;
+      expect(recipe.title, 'Linsensuppe');
+      expect(recipe.folderIds, ['f1']);
+      expect(recipe.favorite, isFalse);
+    });
+
+    testWidgets('Ordner: „Text einfügen“ belegt den Ordner vor', (
+      tester,
+    ) async {
+      await openFolder(tester, 'Suppen');
+      await _choose(tester, 'Text einfügen');
+      await tester.enterText(find.byType(TextField), _pastedRecipe);
+      await tester.pump();
+      await tester.tap(find.text('Weiter'));
+      await AppHarness.settle(tester);
+
+      expect(find.text('Automatisch erkannt – bitte prüfen.'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(EditorSheet),
+          matching: find.text('Suppen'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Speichern'));
+      await AppHarness.settle(tester);
+
+      final recipe = (await _storedRecipes(tester)).single;
+      expect(recipe.title, 'Ofenkartoffeln mit Kräuterquark');
+      expect(recipe.folderIds, ['f1']);
+    });
+
+    testWidgets('Favoriten: Übernahme aus Foto wird Favorit', (tester) async {
+      await openFolder(tester, 'Favoriten');
+      harness.imageReader
+        ..picked = ['/tmp/favorit.jpg']
+        ..lines = {
+          '/tmp/favorit.jpg': [
+            _line('Tomatensuppe', 0.05),
+            _line('Zutaten', 0.15),
+            _line('500 g Tomaten', 0.185),
+          ],
+        };
+      await _choose(tester, 'Aus Foto oder Screenshot');
+      expect(find.text('Automatisch erkannt – bitte prüfen.'), findsOneWidget);
+      await tester.tap(find.text('Speichern'));
+      await AppHarness.settle(tester);
+
+      final recipe = (await _storedRecipes(tester)).single;
+      expect(recipe.title, 'Tomatensuppe');
+      expect(recipe.favorite, isTrue);
+      expect(recipe.folderIds, isEmpty);
+    });
   });
 }

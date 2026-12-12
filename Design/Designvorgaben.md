@@ -322,7 +322,7 @@ Rand 16 (oben 12), Fläche `surface`, Radius `xl` 24, `shadowCard`, Innenabstand
   ganzen Zeile: „1 von 3 Schritten erledigt“.
 - **Schritte** (12 darunter, Trennlinie `line` mit Einzug 48 zwischen den Zeilen, Mindesthöhe 56):
   `IconTile` 36 + Text `titleMedium` + Chevron. Offen: Kachel `primarySoft` mit `menu_book_rounded` „Erstes
-  Rezept anlegen“ (→ Rezepteditor), `kitchen_rounded` „Vorrat erfassen“ (→ Vorratseditor),
+  Rezept anlegen“ (→ Auswahl-Sheet „Rezept hinzufügen“, 3.4a), `kitchen_rounded` „Vorrat erfassen“ (→ Vorratseditor),
   `shopping_cart_rounded` „Etwas auf die Einkaufsliste setzen“ (→ Tab Einkauf). Erledigt: Kachel `herbSoft` mit
   `check_rounded` `herb`, Text `inkSecondary`, Untertitel „Erledigt“, kein Chevron, nicht tippbar. Semantics wie
   bisher (`checked`, offene Schritte als Button).
@@ -345,7 +345,7 @@ immer **Abend** (ein ungekochtes Mittagessen bleibt dann nur in „Heute geplant
 | Zustand | Titel | Untertitel | Rechts | Buttons | Tippen auf Karte |
 |---|---|---|---|---|---|
 | **H1** Zielmahlzeit leer, Rezepte vorhanden | „Was kochen wir heute?“ | „Mittag ist noch frei.“ / „Abend ist noch frei.“ | Kochtopf 88 | Primär klein „Gericht planen“ (`add_rounded`) → Sheet „Rezept wählen“ für heute und die Zielmahlzeit | – |
-| **H2** Zielmahlzeit leer, noch keine Rezepte | „Was kochen wir heute?“ | „Leg dein erstes Rezept an, dann kannst du es hier planen.“ | Kochtopf 88 | Primär klein „Rezept anlegen“ (`add_rounded`) → Rezepteditor | – |
+| **H2** Zielmahlzeit leer, noch keine Rezepte | „Was kochen wir heute?“ | „Leg dein erstes Rezept an, dann kannst du es hier planen.“ | Kochtopf 88 | Primär klein „Rezept anlegen“ (`add_rounded`) → Auswahl-Sheet „Rezept hinzufügen“ (3.4a) | – |
 | **H3** Rezept geplant, nicht gekocht | Rezepttitel (max. 2 Zeilen) | „Abend · 4 Portionen“ | Rezeptbild 64 (`thumb` 14); ohne Bild Kochtopf 88 | Primär klein „Kochmodus starten“ (`play_arrow_rounded`) + Text-Button „Gekocht“ (`primary`, → Vorratsabzug 3.2) | Rezeptdetail mit geplanten Portionen; langes Drücken = Aktions-Sheet wie im Essensplan |
 | **H4** Freitext geplant, nicht gekocht | Freitext kursiv | „Abend“ | Kochtopf 88 | Primär klein „Gekocht“ (`check_rounded`) | Aktions-Sheet |
 | **H5** Zielmahlzeit gekocht (Abend gekocht) | „Für heute ist gekocht.“ | „Lust, schon für morgen zu planen?“ | Kochtopf 88 | Primär klein „Morgen planen“ (`calendar_month_rounded`) → Essensplan (3.2) | – |
@@ -467,15 +467,15 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
   Anzahl), letzte Zeile „Neuer Ordner“ (`create_new_folder_rounded`) → Dialog mit Feld, „Abbrechen“/„Anlegen“.
 - Abschnitt „Zuletzt geändert“: 5 Rezeptzeilen. Bei Suche: nur Trefferliste (Titel und Zutaten).
 - **Ordnerseite** (eigene Seite mit `LargeTitleScaffold`, Titel = Ordnername): Unterordner, dann Rezeptzeilen.
+  Runder Hinzufügen-Button („Rezept hinzufügen“) → Auswahl-Sheet „Rezept hinzufügen“ (3.4a); das neue Rezept
+  liegt danach im Ordner (auf „Favoriten“: ist Favorit), gleich welcher Weg gewählt wird.
   Leer: `folder_rounded`, „Noch keine Rezepte in diesem Ordner“, „Lege ein Rezept an oder verschiebe eins hierher.“
 - Ein Rezept kann in mehreren Ordnern liegen und erscheint auf jeder dieser Ordnerseiten.
 - Rezept-Aktionen: „Kochmodus“, „Zum Plan hinzufügen“, „Ordner …“, „Löschen“ (rot). Wischen löscht.
   „Ordner …“ öffnet ein Sheet „Ordner“ mit Mehrfachauswahl (Haken `check_rounded` `primary` rechts, Tippen
   schaltet um) und Primär-Button „Fertig“; Wegwischen ändert nichts.
-- Leer: `menu_book_rounded`, „Noch keine Rezepte“, „Sammle deine Lieblingsgerichte an einem Ort.“, Primär
-  „Rezept anlegen“, darunter (8 Abstand) Text-Buttons „Kochbuchseite scannen“ (`document_scanner_rounded`,
-  nur mit Dokumentenscanner), „Aus Foto oder Screenshot“ (`photo_library_rounded`, nur mit Texterkennung)
-  und „Text einfügen“ (`content_paste_rounded`).
+- Leer: `menu_book_rounded`, „Noch keine Rezepte“, „Sammle deine Lieblingsgerichte an einem Ort.“, genau ein
+  Primär-Button „Rezept hinzufügen“ → Auswahl-Sheet „Rezept hinzufügen“ (3.4a). Keine weiteren Buttons.
 
 ### 3.4 Rezeptdetail und Rezepteditor
 
@@ -523,6 +523,10 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
 ### 3.4a Rezept übernehmen (Scan, Foto, Screenshot, Text)
 
 Texterkennung und Zuordnung laufen ausschließlich auf dem Gerät. Kein Import über Links.
+- **Einheitlicher Einstieg:** Jeder Weg zu einem neuen Rezept öffnet dieses Auswahl-Sheet: „+“ auf Rezepte
+  und auf Ordnerseiten, leerer Zustand der Rezepte, Willkommenskarte „Erstes Rezept anlegen“ und Hero-Karte
+  „Rezept anlegen“ auf Heute (`showAddRecipeOptions`). Den Editor direkt öffnen nur Bearbeiten (Detail,
+  Kochmodus). Von einer Ordnerseite aus belegt jeder Weg Ordner bzw. Favorit im Editor vor.
 - **Auswahl-Sheet „Rezept hinzufügen“** (`showOptionsSheet`): ganz oben „Kochbuchseite scannen“
   (`document_scanner_rounded`, Untertitel „Mit der Kamera, auch mehrere Seiten“) – nur sichtbar, wenn
   Texterkennung und Dokumentenscanner verfügbar sind (nicht im Simulator, nicht auf Android);

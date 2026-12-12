@@ -12,10 +12,8 @@ import '../../widgets/surface_group.dart';
 import '../common/data_page.dart';
 import '../cooking/cook_suggestions_page.dart';
 import 'folder_page.dart';
-import 'import/recipe_image_reader.dart';
 import 'import/recipe_import.dart';
 import 'recipe_actions.dart';
-import 'recipe_editor_sheet.dart';
 import 'recipe_list.dart';
 import 'recipe_search.dart';
 
@@ -37,11 +35,6 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
   bool _hasPantry = false;
   CookSuggestions? _suggestions;
 
-  /// Bildquellen der Übernahme, die das Gerät anbietet (nur iOS); ohne
-  /// Texterkennung leer, dann fehlen Foto und Scan.
-  Set<RecipeImageSource> _imageSources = const {};
-  bool _readerChecked = false;
-
   static const int _recentCount = 5;
 
   @override
@@ -54,19 +47,6 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
     _suggestions = _recipes.isEmpty || !_hasPantry
         ? null
         : CookSuggestions.of(_recipes, pantry);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_readerChecked) return;
-    _readerChecked = true;
-    _checkReader(AppScope.of(context).recipeImageReader);
-  }
-
-  Future<void> _checkReader(RecipeImageReader reader) async {
-    final sources = await reader.availableSources();
-    if (mounted) setState(() => _imageSources = sources);
   }
 
   @override
@@ -125,12 +105,7 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
     return 'Sieh nach, was dir noch fehlt';
   }
 
-  Future<void> _newRecipe() async {
-    await showRecipeEditor(context, stores: stores);
-  }
-
-  Future<void> _addRecipe() =>
-      showAddRecipeOptions(context, stores: stores, sources: _imageSources);
+  Future<void> _addRecipe() => showAddRecipeOptions(context, stores: stores);
 
   @override
   Widget build(BuildContext context) {
@@ -162,35 +137,8 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
               text: 'Sammle deine Lieblingsgerichte an einem Ort.',
               actions: [
                 FilledButton(
-                  onPressed: _newRecipe,
-                  child: const Text('Rezept anlegen'),
-                ),
-                const SizedBox(height: 8),
-                if (_imageSources.contains(RecipeImageSource.documentScan))
-                  TextButton.icon(
-                    onPressed: () => importRecipeFromImages(
-                      context,
-                      stores: stores,
-                      source: RecipeImageSource.documentScan,
-                    ),
-                    icon: const Icon(Icons.document_scanner_rounded),
-                    label: const Text('Kochbuchseite scannen'),
-                  ),
-                if (_imageSources.contains(RecipeImageSource.photoLibrary))
-                  TextButton.icon(
-                    onPressed: () => importRecipeFromImages(
-                      context,
-                      stores: stores,
-                      source: RecipeImageSource.photoLibrary,
-                    ),
-                    icon: const Icon(Icons.photo_library_rounded),
-                    label: const Text('Aus Foto oder Screenshot'),
-                  ),
-                TextButton.icon(
-                  onPressed: () =>
-                      importRecipeFromText(context, stores: stores),
-                  icon: const Icon(Icons.content_paste_rounded),
-                  label: const Text('Text einfügen'),
+                  onPressed: _addRecipe,
+                  child: const Text('Rezept hinzufügen'),
                 ),
               ],
             ),

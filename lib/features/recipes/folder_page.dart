@@ -7,8 +7,8 @@ import '../../widgets/feedback.dart';
 import '../../widgets/large_title_scaffold.dart';
 import '../../widgets/surface_group.dart';
 import '../common/data_page.dart';
+import 'import/recipe_import.dart';
 import 'recipe_actions.dart';
-import 'recipe_editor_sheet.dart';
 import 'recipe_list.dart';
 
 /// Welche Rezepte eine Ordnerseite zeigt.
@@ -65,7 +65,7 @@ class _FolderPageState extends State<FolderPage> with DataPage {
     return _recipes.where((recipe) => recipe.folderIds.contains(id)).toList();
   }
 
-  Future<void> _newRecipe() => showRecipeEditor(
+  Future<void> _addRecipe() => showAddRecipeOptions(
     context,
     stores: stores,
     folderId: widget.filter.folderId,
@@ -101,7 +101,7 @@ class _FolderPageState extends State<FolderPage> with DataPage {
             icon: const Icon(Icons.more_horiz_rounded),
             onPressed: () => _folderActions(folder),
           ),
-        RoundAddButton(label: 'Neues Rezept', onPressed: _newRecipe),
+        RoundAddButton(label: 'Rezept hinzufügen', onPressed: _addRecipe),
       ],
       slivers: [
         if (loading)

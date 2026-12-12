@@ -25,7 +25,7 @@ import '../meal_planner/plan_widgets.dart';
 import '../pantry/pantry_actions.dart';
 import '../pantry/pantry_editor_sheet.dart';
 import '../pantry/pantry_row.dart';
-import '../recipes/recipe_editor_sheet.dart';
+import '../recipes/import/recipe_import.dart';
 import 'today_hero_card.dart';
 import 'welcome_card.dart';
 
@@ -173,7 +173,7 @@ class _TodayPageState extends State<TodayPage> with DataPage {
       hasRecipe: _hasRecipes,
       hasPantry: _hasPantry,
       hasShopping: _hasShopping,
-      onRecipe: () => showRecipeEditor(context, stores: stores),
+      onRecipe: () => showAddRecipeOptions(context, stores: stores),
       onPantry: () => showPantryEditor(context, stores: stores),
       onShopping: () => AppScope.of(context).openTab(AppTab.shopping),
       onHide: () {
@@ -202,7 +202,7 @@ class _TodayPageState extends State<TodayPage> with DataPage {
         day: today,
         slot: hero.slot,
       ),
-      onCreateRecipe: () => showRecipeEditor(context, stores: stores),
+      onCreateRecipe: () => showAddRecipeOptions(context, stores: stores),
       onCook: entry == null
           ? null
           : () => cookPlanEntry(context, stores, entry),

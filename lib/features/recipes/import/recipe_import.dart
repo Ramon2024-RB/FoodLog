@@ -15,15 +15,22 @@ import 'recipe_image_reader.dart';
 /// Wege, ein Rezept anzulegen.
 enum _AddChoice { scan, manual, image, text }
 
-/// Auswahl hinter „+“: Kochbuchseite scannen, neu eingeben, aus Foto oder
-/// Screenshot übernehmen oder Text einfügen. Scan und Foto erscheinen nur,
-/// wenn [sources] sie enthält (Texterkennung bzw. Dokumentenscanner auf dem
-/// Gerät).
+/// Auswahl „Rezept hinzufügen“, einheitlich für jeden Weg zu einem neuen
+/// Rezept: Kochbuchseite scannen, neu eingeben, aus Foto oder Screenshot
+/// übernehmen oder Text einfügen. Scan und Foto erscheinen nur, wenn das
+/// Gerät sie anbietet (Texterkennung bzw. Dokumentenscanner).
+///
+/// [folderId] und [favorite] belegen das neue Rezept vor, gleich welcher
+/// Weg gewählt wird (z. B. beim Anlegen aus einer Ordnerseite).
 Future<void> showAddRecipeOptions(
   BuildContext context, {
   required Stores stores,
-  required Set<RecipeImageSource> sources,
+  String? folderId,
+  bool favorite = false,
 }) async {
+  final sources = await AppScope.of(context).recipeImageReader
+      .availableSources();
+  if (!context.mounted) return;
   final choice = await showOptionsSheet<_AddChoice>(
     context,
     title: 'Rezept hinzufügen',
@@ -62,27 +69,44 @@ Future<void> showAddRecipeOptions(
         context,
         stores: stores,
         source: RecipeImageSource.documentScan,
+        folderId: folderId,
+        favorite: favorite,
       );
     case _AddChoice.manual:
-      await showRecipeEditor(context, stores: stores);
+      await showRecipeEditor(
+        context,
+        stores: stores,
+        folderId: folderId,
+        favorite: favorite,
+      );
     case _AddChoice.image:
       await importRecipeFromImages(
         context,
         stores: stores,
         source: RecipeImageSource.photoLibrary,
+        folderId: folderId,
+        favorite: favorite,
       );
     case _AddChoice.text:
-      await importRecipeFromText(context, stores: stores);
+      await importRecipeFromText(
+        context,
+        stores: stores,
+        folderId: folderId,
+        favorite: favorite,
+      );
   }
 }
 
 /// Übernimmt ein Rezept aus Bildern oder gescannten Seiten: auswählen bzw.
 /// scannen, Text erkennen, ordnen, zuordnen und im Editor zur Prüfung
 /// öffnen. Die temporären Bilddateien werden danach immer gelöscht.
+/// [folderId] und [favorite] belegen das neue Rezept vor.
 Future<void> importRecipeFromImages(
   BuildContext context, {
   required Stores stores,
   required RecipeImageSource source,
+  String? folderId,
+  bool favorite = false,
 }) async {
   final reader = AppScope.of(context).recipeImageReader;
   final scan = source == RecipeImageSource.documentScan;
@@ -134,6 +158,8 @@ Future<void> importRecipeFromImages(
     await showRecipeEditor(
       context,
       stores: stores,
+      folderId: folderId,
+      favorite: favorite,
       draft: draft,
       sourceImage: paths.first,
       importNotice: omitted > 0
@@ -159,10 +185,12 @@ Future<void> importRecipeFromImages(
 }
 
 /// Übernimmt ein Rezept aus eingefügtem Text und öffnet den Editor zur
-/// Prüfung.
+/// Prüfung. [folderId] und [favorite] belegen das neue Rezept vor.
 Future<void> importRecipeFromText(
   BuildContext context, {
   required Stores stores,
+  String? folderId,
+  bool favorite = false,
 }) async {
   final text = await showPasteRecipeText(context);
   if (text == null || !context.mounted) return;
@@ -171,7 +199,13 @@ Future<void> importRecipeFromText(
     showMessage(context, 'Im Text wurde kein Rezept erkannt.');
     return;
   }
-  await showRecipeEditor(context, stores: stores, draft: draft);
+  await showRecipeEditor(
+    context,
+    stores: stores,
+    folderId: folderId,
+    favorite: favorite,
+    draft: draft,
+  );
 }
 
 /// Zeigt einen Hinweis mit Fortschrittsanzeige, solange [task] läuft.
