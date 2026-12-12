@@ -235,7 +235,8 @@ Kein `OutlinedButton`. Haptik: `selectionClick` beim Abhaken, `lightImpact` beim
     Hinweis „Tastatur schließen“.
 - **Autofokus** nur, wo man sofort tippt und es ein zentrales Feld gibt: neuer Vorrat (Name), neues
   Rezept (Titel), Textdialoge (Neuer Ordner, Freitext im Plan). Kein Autofokus beim Bearbeiten
-  (Rezept, Vorrat, Artikel) und nicht in Such-/Auswahl-Sheets („Rezept wählen“).
+  (Rezept, Vorrat, Artikel), nicht beim Prüfen eines übernommenen Rezepts, nicht in „Text einfügen“ und
+  nicht in Such-/Auswahl-Sheets („Rezept wählen“).
 
 ### 2.7 Leere Zustände
 
@@ -455,7 +456,8 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
 
 ### 3.3 Rezepte
 
-- Großer Titel „Rezepte“, runder Hinzufügen-Button („Neues Rezept“), Suchfeld „Rezepte oder Zutaten suchen“.
+- Großer Titel „Rezepte“, runder Hinzufügen-Button („Rezept hinzufügen“) → Auswahl-Sheet „Rezept hinzufügen“
+  (3.4a), Suchfeld „Rezepte oder Zutaten suchen“.
 - **Einstieg „Was kann ich kochen?“** direkt unter dem Suchfeld (12 Abstand): eigene Gruppe mit einer
   `GroupRow` (`IconTile` `eco_rounded`, `primarySoft`/`onPrimarySoft`, Chevron) → Unterseite 3.1.5a. Untertitel:
   „3 Rezepte mit allem da“ (bzw. „1 Rezept …“); sonst „Bei 2 Rezepten fehlt nur wenig“; sonst „Sieh nach, was dir
@@ -470,7 +472,9 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
 - Rezept-Aktionen: „Kochmodus“, „Zum Plan hinzufügen“, „Ordner …“, „Löschen“ (rot). Wischen löscht.
   „Ordner …“ öffnet ein Sheet „Ordner“ mit Mehrfachauswahl (Haken `check_rounded` `primary` rechts, Tippen
   schaltet um) und Primär-Button „Fertig“; Wegwischen ändert nichts.
-- Leer: `menu_book_rounded`, „Noch keine Rezepte“, „Sammle deine Lieblingsgerichte an einem Ort.“, „Rezept anlegen“.
+- Leer: `menu_book_rounded`, „Noch keine Rezepte“, „Sammle deine Lieblingsgerichte an einem Ort.“, Primär
+  „Rezept anlegen“, darunter (8 Abstand) Text-Buttons „Aus Foto oder Screenshot“ (`photo_library_rounded`, nur
+  mit Texterkennung) und „Text einfügen“ (`content_paste_rounded`).
 
 ### 3.4 Rezeptdetail und Rezepteditor
 
@@ -514,6 +518,36 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
    „Zwischenüberschrift hinzufügen“; Zwischenüberschrift als Zeile 15/800 mit Hinweis „z. B. Für den Teig“.
    Umsortieren per Ziehgriff `drag_handle_rounded` rechts, Löschen per Wischen.
 5. „Zubereitung“: mehrzeiliges Feld je Schritt, „Schritt hinzufügen“, Schrittfoto optional. 6. „Notizen“.
+
+### 3.4a Rezept übernehmen (Foto, Screenshot, Text)
+
+Texterkennung und Zuordnung laufen ausschließlich auf dem Gerät. Kein Import über Links.
+- **Auswahl-Sheet „Rezept hinzufügen“** (`showOptionsSheet`): „Neues Rezept“ (`edit_note_rounded`) → Editor;
+  „Aus Foto oder Screenshot“ (`photo_library_rounded`, Untertitel „Bis zu 4 Bilder, Text wird auf dem iPhone
+  erkannt“) – nur sichtbar, wenn die Texterkennung verfügbar ist (iOS; Android blendet sie aus); „Text
+  einfügen“ (`content_paste_rounded`, Untertitel „z. B. aus einer Nachricht oder Notiz“).
+- **Aus Foto oder Screenshot:** Fotomediathek mit Mehrfachauswahl (bis 4, Reihenfolge der Auswahl = Reihenfolge
+  im Rezept, z. B. ein Rezept über zwei Screenshots). Während der Erkennung Dialog mit Spinner „Text wird erkannt
+  …“ (nicht wegtippbar). Kein Text: SnackBar „Auf dem Bild wurde kein Text erkannt.“ (mehrere Bilder: „Auf den
+  Bildern …“). Fehler: „Der Text konnte nicht erkannt werden. Bitte versuche es noch einmal oder wähle ein
+  schärferes Bild.“ Die Bilder werden nach dem Schließen des Editors gelöscht.
+- **Text einfügen:** Editor-Sheet „Text einfügen“, rechts „Weiter“ (aktiv, sobald Text da ist). Text-Button
+  „Aus Zwischenablage einfügen“ (`content_paste_rounded`) über einem Feld „Rezepttext“ (12 Zeilen,
+  Hinweis „Titel, Zutaten und Zubereitung“), Fußzeile zur Auswertung auf dem Gerät. Leere Zwischenablage:
+  „In der Zwischenablage ist kein Text.“ Nichts erkannt: „Im Text wurde kein Rezept erkannt.“
+- **Prüfansicht** = Rezept-Editor „Neues Rezept“, vorbefüllt, nichts gespeichert, kein Autofokus. Oben Hinweis
+  (Rand 16, Innenabstand 12, `primarySoft`, Radius `m`, `auto_awesome_rounded` `onPrimarySoft`):
+  „Automatisch erkannt – bitte prüfen.“ (`titleSmall`), ggf. darunter „2 Zeilen stehen unten unter „Nicht
+  zugeordnet“.“ Abbrechen fragt immer „Änderungen verwerfen?“.
+- **Nicht zugeordnet** (nur mit unsicheren Zeilen, zwischen Zubereitung und Notizen): Abschnittstitel mit
+  Text-Button „2 Zeilen“ und `expand_less_rounded`/`expand_more_rounded` zum Ein- und Ausklappen (anfangs
+  offen). Je Zeile eine `GroupRow` (`bodyLarge`, rechts `more_horiz_rounded`); Tippen → Sheet „Zeile
+  übernehmen“: „Als Zutat“, „Als Schritt“, „Zu den Notizen“, „Verwerfen“ (rot). Fußzeile: „Tippe auf eine
+  Zeile, um sie als Zutat, Schritt oder Notiz zu übernehmen. Nicht übernommene Zeilen werden nicht
+  gespeichert.“ Entscheidung: eigene Zuordnung statt „als letzter Schritt anhängen“, weil unsichere Zeilen
+  meist Schlagworte, Zutaten aus Tabellen oder Hinweise sind und als Schritt im Kochmodus stören würden.
+- **Rezeptfoto aus der Übernahme:** Nur auf ausdrücklichen Wunsch. Im Foto-Sheet des Editors steht zusätzlich
+  „Erstes Bild der Übernahme“ (`image_rounded`); es wird dann wie jedes Foto als Kopie gespeichert.
 
 ### 3.5 Vorrat
 

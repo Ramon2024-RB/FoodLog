@@ -37,7 +37,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>FoodLog nutzt das Mikrofon, damit du Artikel per Sprache auf die Einkaufsliste setzen kannst.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>FoodLog greift auf deine Fotos zu, damit du Bilder zu deinen Rezepten hinzufügen kannst. Die ausgewählten Bilder bleiben ausschließlich auf deinem iPhone.</string>
+	<string>FoodLog greift auf deine Fotos zu, damit du Bilder zu deinen Rezepten hinzufügen oder Rezepttext aus Fotos und Screenshots übernehmen kannst. Der Text wird nur auf diesem iPhone erkannt; die ausgewählten Bilder bleiben ausschließlich auf deinem iPhone.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>FoodLog erkennt deine Sprache, damit du Artikel per Sprache auf die Einkaufsliste setzen kannst. Die Erkennung läuft nur auf diesem iPhone, nichts wird übertragen.</string>
 	<key>UIApplicationSceneManifest</key>

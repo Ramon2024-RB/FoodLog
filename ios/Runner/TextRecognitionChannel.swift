@@ -84,7 +84,7 @@ final class TextRecognitionChannel {
     try await withCheckedThrowingContinuation { continuation in
       DispatchQueue.global(qos: .userInitiated).async {
         do {
-          continuation.resume(returning: try performRecognition(path: path))
+          continuation.resume(returning: try Self.performRecognition(path: path))
         } catch {
           continuation.resume(throwing: error)
         }

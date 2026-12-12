@@ -16,6 +16,12 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
   und Suche. „Ergibt“ in Portionen, Stück, Kuchen, Broten oder Blechen; Mengen werden
   küchentauglich umgerechnet. Die Detailseite zeigt je Zutat, ob sie vorrätig
   ist, und setzt Fehlendes nach einer Vorschau auf die Einkaufsliste.
+- **Rezept übernehmen** aus Foto oder Screenshot (bis zu 4 Bilder, z. B. ein
+  Rezept über zwei Screenshots) oder aus eingefügtem Text. Der Text wird
+  ausschließlich auf dem Gerät erkannt (Apple Vision); FoodLog ordnet Titel,
+  Zutaten (mit Zwischenüberschriften), Schritte, „Ergibt“ und Zeit zu und
+  öffnet den Rezept-Editor zur Prüfung. Unsichere Zeilen stehen unter „Nicht
+  zugeordnet“. Bilder werden danach gelöscht; kein Import über Links.
 - **Kochmodus** im Vollbild: ein Schritt pro Seite, Bildschirm bleibt an,
   Zutaten in der gewählten Menge, Timer aus Zeitangaben im Text (mehrere
   parallel, mit lokaler Mitteilung bei Ablauf), am Ende „Fertig gekocht“ mit
@@ -83,6 +89,15 @@ Der native Teil liegt in `ios/Runner/`:
   läuft weiter. Die Abschnitte setzt `lib/domain/speech_transcript.dart`
   zusammen (auch wenn die Erkennung ihren Teiltext neu beginnt).
 
+- `TextRecognitionChannel.swift`: Kanal `foodlog/text_recognition` mit
+  `VNRecognizeTextRequest` (`.accurate`, de-DE und en-US, Sprachkorrektur)
+  auf einer Hintergrund-Queue. Liefert je Bild Zeilen mit normierter Lage,
+  Ursprung oben links (Vision rechnet von unten links; Umrechnung in
+  `topLeftBox`, getestet in `RunnerTests`). Die Lesereihenfolge (Spalten,
+  Tabellen, Absätze) bildet `lib/domain/text_layout.dart`, die Zuordnung zu
+  den Rezeptfeldern `lib/domain/recipe_text_parser.dart`. Ohne Kanal (z. B.
+  Android) wird „Aus Foto oder Screenshot“ ausgeblendet.
+
 Neue Schemaversionen müssen in `ShoppingListWriter.schemaVersion` und bei
 geänderten Tabellen auch im Swift-Code nachgezogen werden.
 
@@ -104,6 +119,12 @@ geänderten Tabellen auch im Swift-Code nachgezogen werden.
    „Ich höre zu …“, Ende nach 2 s Stille, Auswahl vor dem Übernehmen,
    Ablehnen → Hinweis mit „Einstellungen öffnen“. Im Flugmodus muss die
    Erkennung weiter funktionieren.
+8. Rezepte → „+“ → „Aus Foto oder Screenshot“ im Flugmodus: Screenshot eines
+   Rezepttexts, ein Foto einer Kochbuchseite (auch zweispaltig, auch im
+   Querformat aufgenommen) und zwei Screenshots nacheinander. Erwartet:
+   Editor mit Hinweis „Automatisch erkannt – bitte prüfen.“, Zutaten und
+   Schritte in richtiger Reihenfolge, nichts gespeichert bis „Speichern“.
+   Ein Bild ohne Text ergibt „Auf dem Bild wurde kein Text erkannt.“
 
 ## Projektstruktur
 
@@ -113,7 +134,8 @@ lib/
   data/           Datenbank, Schema-Migrationen, Speicherklassen, Fotodateien
     models/       Datenklassen (Rezept, Vorrat, Einkauf)
   domain/         Fachlogik ohne Oberfläche: Einheiten, Mengen-Parser,
-                  Skalierung und Rundung, Vorratsabgleich
+                  Skalierung und Rundung, Vorratsabgleich, Rezepttext-
+                  Erkennung (Zeilenordnung und Zuordnung)
   features/       Bildschirme (Heute, Rezepte, Vorrat, Einkauf, Mehr,
                   Kochmodus, Essensplan, Backup, Einstellungen)
   widgets/        Gemeinsame Bausteine (Gruppen, Sheets, Tab-Leiste, …)
