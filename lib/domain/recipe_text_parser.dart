@@ -8,7 +8,9 @@
 library;
 
 import '../data/models/recipe.dart';
+import 'english_quantities.dart';
 import 'quantity.dart';
+import 'recipe_language.dart';
 import 'units.dart';
 
 /// Vorschlag für ein neues Rezept; noch nicht gespeichert.
@@ -22,6 +24,7 @@ class RecipeDraft {
     this.yieldUnit,
     this.minutes,
     this.unassigned = const [],
+    this.language = RecipeLanguage.german,
   });
 
   final String title;
@@ -40,6 +43,30 @@ class RecipeDraft {
 
   /// Zeilen ohne sichere Zuordnung, in der Reihenfolge des Textes.
   final List<String> unassigned;
+
+  /// Erkannte Sprache des Textes (Deutsch oder Englisch).
+  final RecipeLanguage language;
+
+  /// Kopie mit geänderten Feldern, z. B. nach dem Umrechnen der Mengen
+  /// oder dem Übersetzen der Texte.
+  RecipeDraft copyWith({
+    String? title,
+    List<IngredientEntry>? ingredients,
+    List<String>? steps,
+    String? notes,
+    List<String>? unassigned,
+    RecipeLanguage? language,
+  }) => RecipeDraft(
+    title: title ?? this.title,
+    ingredients: ingredients ?? this.ingredients,
+    steps: steps ?? this.steps,
+    notes: notes ?? this.notes,
+    yieldCount: yieldCount,
+    yieldUnit: yieldUnit,
+    minutes: minutes,
+    unassigned: unassigned ?? this.unassigned,
+    language: language ?? this.language,
+  );
 
   /// `true`, wenn nichts erkannt wurde.
   bool get isEmpty =>
@@ -64,8 +91,12 @@ class _Line {
 }
 
 abstract final class RecipeTextParser {
-  /// Zerlegt [text] in einen Rezeptvorschlag.
-  static RecipeDraft parse(String text) => _Parser(_prepare(text)).run();
+  /// Zerlegt [text] in einen Rezeptvorschlag. Englische Texte werden an
+  /// englischen Überschriften, Einheiten und Angaben erkannt; die Mengen
+  /// bleiben dabei unverändert (umgerechnet wird in
+  /// `metric_conversion.dart`).
+  static RecipeDraft parse(String text) =>
+      _Parser(_prepare(text), RecipeLanguages.detect(text)).run();
 
   // ---------------------------------------------------------------------
   // Vorbereitung: Störzeilen entfernen, Zeichen vereinheitlichen,
@@ -125,6 +156,7 @@ abstract final class RecipeTextParser {
     r'gespeichert|kommentieren|kommentar hinzufügen.*|nachricht senden|'
     r'mehr( anzeigen)?|weniger( anzeigen)?|übersetzung anzeigen|'
     r'original-?audio.*|gesponsert|werbung|anzeige|rezept:?|'
+    r'recipe:?|print(?: recipe)?|jump to recipe|save recipe|rate this recipe|'
     r'(alle )?[\d.,]+\s*(tsd\.?|k|mio\.?)?\s*'
     r'(kommentare?|antworten|likes?|gefällt mir(-angaben)?|mal geteilt|'
     r'geteilt|aufrufe|views|shares?|wiedergaben)( ansehen| anzeigen)?|'
@@ -239,9 +271,12 @@ abstract final class RecipeTextParser {
 
 /// Ablauf der Zuordnung für einen Text.
 class _Parser {
-  _Parser(this.lines);
+  _Parser(this.lines, this.language);
 
   final List<_Line?> lines;
+  final RecipeLanguage language;
+
+  late final bool english = language == RecipeLanguage.english;
 
   String title = '';
   final List<IngredientEntry> ingredients = [];
@@ -295,6 +330,7 @@ class _Parser {
       yieldUnit: yieldUnit,
       minutes: _minutes(),
       unassigned: unassigned,
+      language: language,
     );
   }
 
@@ -319,10 +355,10 @@ class _Parser {
           next.number == null &&
           !next.marked &&
           _words(next.text).length <= 4 &&
-          RegExp(r'^(?:mit|und|&|auf|in|im|an|aus|vom|nach|nach Art)\s')
+          RegExp(r'^(?:mit|und|&|auf|in|im|an|aus|vom|nach|nach Art|with)\s')
               .hasMatch(next.text) &&
-          !_Classify.isIngredient(next.text) &&
-          !_Classify.isQuantityStart(next.text)) {
+          !_isIngredient(next.text) &&
+          !_isQuantityStart(next.text)) {
         title = '$title ${_stripColon(next.text)}';
         index++;
       }
@@ -334,9 +370,32 @@ class _Parser {
     final text = line.text;
     if (line.number != null || text.isEmpty) return false;
     if (_Meta.isMeta(text) || _Headings.of(text) != null) return false;
-    if (_Classify.isIngredient(text)) return false;
+    if (_isIngredient(text)) return false;
     if (text.endsWith('.') && !text.endsWith('…')) return false;
     return text.length <= 80 && _words(text).length <= 12;
+  }
+
+  // ----- Einordnen je nach Sprache ---------------------------------------
+
+  /// Zutatenzeile; in englischen Texten auch mit englischen Einheiten
+  /// („1 cup flour“), klein geschriebenen Namen („2 large eggs“) und freien
+  /// Mengen („salt and pepper to taste“).
+  bool _isIngredient(String text) =>
+      _Classify.isIngredient(text) ||
+      (english && EnglishQuantities.looksLikeIngredient(text));
+
+  bool _isQuantityStart(String text) =>
+      _Classify.isQuantityStart(text) ||
+      (english && EnglishQuantities.isQuantityStart(text));
+
+  /// Zutatenzeile für den Editor mit der Menge vorn.
+  String _ingredientText(String text) {
+    if (english) {
+      final clean = text.replaceAll(RegExp(r'[,;]+$'), '').trim();
+      final leading = EnglishQuantities.leadingForm(clean);
+      if (leading != null) return leading;
+    }
+    return _Classify.ingredientText(text);
   }
 
   // ----- Zeilen ----------------------------------------------------------
@@ -408,7 +467,7 @@ class _Parser {
 
   void _prelude(_Line line) {
     final text = line.text;
-    if (_Classify.isIngredient(text) || _Headings.isGroupTitle(text)) {
+    if (_isIngredient(text) || _Headings.isGroupTitle(text)) {
       section = _Section.ingredients;
       _ingredient(line);
       return;
@@ -428,9 +487,7 @@ class _Parser {
 
   void _ingredient(_Line line) {
     final text = line.text;
-    if (!hasStepsHeading &&
-        line.number != null &&
-        !_Classify.isIngredient(text)) {
+    if (!hasStepsHeading && line.number != null && !_isIngredient(text)) {
       section = _Section.steps;
       _step(line);
       return;
@@ -444,17 +501,15 @@ class _Parser {
     if (ingredientOpen &&
         !line.marked &&
         line.number == null &&
-        _Classify.isContinuation(text, lastIngredientRaw)) {
+        _isContinuation(text)) {
       lastIngredientRaw = '$lastIngredientRaw $text';
       ingredients
         ..removeLast()
-        ..add(
-          IngredientEntry.item(_Classify.ingredientText(lastIngredientRaw)),
-        );
+        ..add(IngredientEntry.item(_ingredientText(lastIngredientRaw)));
       return;
     }
     if (!hasStepsHeading &&
-        !_Classify.isIngredient(text) &&
+        !_isIngredient(text) &&
         _Classify.isStepLike(text)) {
       // Zubereitung ohne Überschrift direkt nach den Zutaten.
       section = _Section.steps;
@@ -463,16 +518,36 @@ class _Parser {
       return;
     }
     if (RegExp(r'^\d{1,4}$').hasMatch(text)) return; // Seitenzahl
-    // Schlagworte wie „vegetarisch“ ohne Menge und ohne Hauptwort.
-    if (!_Classify.isIngredient(text) &&
-        !RegExp(r'[\p{Lu}\d]', unicode: true).hasMatch(text)) {
+    // Schlagworte wie „vegetarisch“ ohne Menge und ohne Hauptwort. Im
+    // Englischen werden Zutaten klein geschrieben („olive oil“).
+    if (!_isIngredient(text) &&
+        !RegExp(r'[\p{Lu}\d]', unicode: true).hasMatch(text) &&
+        !(english &&
+            _words(text).length <= 5 &&
+            !_Classify.endsSentence(text))) {
       unassigned.add(text);
       ingredientOpen = false;
       return;
     }
-    ingredients.add(IngredientEntry.item(_Classify.ingredientText(text)));
+    ingredients.add(IngredientEntry.item(_ingredientText(text)));
     lastIngredientRaw = text;
     ingredientOpen = true;
+  }
+
+  /// Fortsetzung der letzten Zutat in der nächsten Zeile.
+  bool _isContinuation(String text) {
+    if (!english) return _Classify.isContinuation(text, lastIngredientRaw);
+    if (!RegExp(r'^(?:\p{Ll}|\()', unicode: true).hasMatch(text)) return false;
+    if (_isQuantityStart(text) ||
+        Quantities.parseLine(text).amount != null ||
+        EnglishQuantities.hasFreeAmount(text) && _words(text).length > 2) {
+      return false;
+    }
+    if (_words(text).length > 6) return false;
+    if (text.startsWith('(')) return true;
+    final openEnd = RegExp(r'(?:[,(\-–/]|\band|\bor|\bfor|\bto)$')
+        .hasMatch(lastIngredientRaw.trim());
+    return openEnd || _Classify.isEnglishPreparation(text);
   }
 
   void _step(_Line line) {
@@ -566,18 +641,24 @@ abstract final class _Headings {
   static final RegExp _ingredients = RegExp(
     r'^(?:die |unsere |meine )?(?:zutaten(?:liste)?|einkaufsliste|'
     r'du brauchst|ihr braucht|das brauchst du|das braucht ihr|'
-    r'was du brauchst|was ihr braucht|man braucht|benötigt wird)\b',
+    r'was du brauchst|was ihr braucht|man braucht|benötigt wird|'
+    r'ingredients?|you will need|you.ll need|what you.ll need|'
+    r'shopping list)\b',
     caseSensitive: false,
   );
   static final RegExp _steps = RegExp(
     r'^(?:zubereitung|zubereitungsschritte|arbeitsschritte|anleitung|'
     r'schritte|und so geht.?s|so geht.?s|so geht es|und so geht es|'
-    r'so wird.?s gemacht|und so wird.?s gemacht|los geht.?s|methode)\b',
+    r'so wird.?s gemacht|und so wird.?s gemacht|los geht.?s|methode|'
+    r'method|directions|instructions|preparation(?!\s*time)|steps|'
+    r'how to make(?: it)?)\b',
     caseSensitive: false,
   );
   static final RegExp _notes = RegExp(
     r'^(?:mein |unser )?(?:tipps?|hinweise?|notizen?|anmerkung(?:en)?|'
-    r'variante(?:n)?|serviervorschlag|dazu passt)\b',
+    r'variante(?:n)?|serviervorschlag|dazu passt)\b|'
+    r'^(?:my |cook.?s )?(?:notes?|tips?|variations?|storage|to store|'
+    r'make ahead|serving suggestions?)\b',
     caseSensitive: false,
   );
 
@@ -617,7 +698,8 @@ abstract final class _Headings {
   static final RegExp _groupWords = RegExp(
     r'^(?:\p{Lu}\p{Ll}+\s)?(?:Teig|Boden|Mürbeteig|Hefeteig|Rührteig|Füllung|'
     r'Belag|Creme|Soße|Sauce|Dressing|Marinade|Glasur|Guss|Streusel|Topping|'
-    r'Deko|Dekoration|Garnitur|Frosting|Dip|Beilage|Gewürzmischung)$',
+    r'Deko|Dekoration|Garnitur|Frosting|Dip|Beilage|Gewürzmischung|'
+    r'Dough|Crust|Pastry|Filling|Icing|Glaze|Crumble|Garnish|Batter)$',
     unicode: true,
   );
 
@@ -633,7 +715,9 @@ abstract final class _Headings {
     if (words.isEmpty || words.length > 6) return false;
     if (text.endsWith(':')) return true;
     if (RegExp(
-      r'^(?:für (?:den|die|das|eine?n?)\b|außerdem$|zum (?:servieren|garnieren|bestreuen)$|zusätzlich$)',
+      r'^(?:für (?:den|die|das|eine?n?)\b|außerdem$|zum (?:servieren|garnieren|bestreuen)$|zusätzlich$|'
+      r'for (?:the|a|an)\b|to (?:serve|garnish|finish|decorate)$|'
+      r'for (?:serving|garnish|decorating)$)',
       caseSensitive: false,
     ).hasMatch(text)) {
       return true;
@@ -696,6 +780,8 @@ abstract final class _Meta {
   /// 12 Stücke teilen“ unberührt bleiben.
   static ({int count, YieldUnit unit})? yieldOf(String text) {
     final clean = text.replaceAll(RegExp(r'\([^)]*\)'), ' ').trim();
+    final english = _englishYield(clean);
+    if (english != null) return english;
     final labeled = _yieldLabeled.firstMatch(clean);
     if (labeled != null) {
       final label = labeled[1]!.toLowerCase();
@@ -731,6 +817,69 @@ abstract final class _Meta {
     return (count: count, unit: unit);
   }
 
+  static const Map<String, int> _englishNumbers = {
+    'a': 1,
+    'one': 1,
+    'two': 2,
+    'three': 3,
+    'four': 4,
+    'five': 5,
+    'six': 6,
+    'seven': 7,
+    'eight': 8,
+    'nine': 9,
+    'ten': 10,
+    'eleven': 11,
+    'twelve': 12,
+  };
+
+  // „Serves 4“, „Serves 4 to 6“, „Makes 24 cookies“, „Makes about 2 dozen“,
+  // „Yield: 8 servings“, „Makes one 9-inch cake“.
+  static final RegExp _englishYieldPattern = RegExp(
+    r'^(serves|feeds|makes|yields?|servings|portions)\s*[:\-–]?\s*'
+    r'(?:about\s+|approx\.?\s+|approximately\s+|up to\s+)?'
+    r'(\d{1,3}|a|one|two|three|four|five|six|seven|eight|nine|ten|eleven|'
+    r'twelve)(\s+dozen)?(?:\s*(?:[-–]|to)\s*\d{1,3})?'
+    r'(?:\s+(?:(?:small|large|mini|medium|big|round|square|\d+[-\s]?inch)\s+)*'
+    r'([a-z]+))?',
+    caseSensitive: false,
+  );
+
+  static ({int count, YieldUnit unit})? _englishYield(String text) {
+    final match = _englishYieldPattern.firstMatch(text);
+    if (match == null || _words(text).length > 8) return null;
+    final label = match[1]!.toLowerCase();
+    final countText = match[2]!.toLowerCase();
+    // „a“ zählt nur als „a dozen“.
+    if (countText == 'a' && match[3] == null) return null;
+    final base = int.tryParse(countText) ?? _englishNumbers[countText];
+    if (base == null || base <= 0) return null;
+    final count = match[3] == null ? base : base * 12;
+    final word = match[4]?.toLowerCase();
+    final YieldUnit unit;
+    if (word != null &&
+        RegExp(r'^(servings?|portions?|people|persons?)$').hasMatch(word)) {
+      unit = YieldUnit.portions;
+    } else if (word != null &&
+        RegExp(r'^(loaf|loaves|breads?)$').hasMatch(word)) {
+      unit = YieldUnit.bread;
+    } else if (word != null &&
+        RegExp(r'^(cakes?|pies?|tarts?|cheesecakes?|tortes?)$')
+            .hasMatch(word)) {
+      unit = YieldUnit.cakes;
+    } else if (word != null &&
+        RegExp(r'^(trays?|traybakes?|sheets?|pans?)$').hasMatch(word)) {
+      unit = YieldUnit.tray;
+    } else if (word == null || word == 'about' || word == 'to') {
+      unit = label == 'makes' ? YieldUnit.pieces : YieldUnit.portions;
+    } else {
+      unit = label == 'makes' || label.startsWith('yield')
+          ? YieldUnit.pieces
+          : YieldUnit.portions;
+    }
+    return (count: count, unit: unit);
+  }
+
   static YieldUnit _yieldUnit(String word) {
     if (RegExp(r'^(kuchen|torten?|tarte|springform)$').hasMatch(word)) {
       return YieldUnit.cakes;
@@ -748,15 +897,22 @@ abstract final class _Meta {
   }
 
   static const String _duration =
-      r'(\d+(?:[.,]\d+)?\s*[½¼¾]?|[½¼¾])\s*(?:[-–]\s*(\d+(?:[.,]\d+)?)\s*)?'
-      r'(std\.?|stdn\.?|stunden?|h|min\.?|minuten|mins?)(?![a-zäöü])'
-      r'(?:\s*(?:und\s*)?(\d+)\s*(?:min\.?|minuten|mins?)(?![a-zäöü]))?';
+      r'(\d+(?:[.,]\d+)?\s*[½¼¾]?|[½¼¾])\s*'
+      r'(?:(?:[-–]|to)\s*(\d+(?:[.,]\d+)?)\s*)?'
+      r'(std\.?|stdn\.?|stunden?|hours?|hrs?\.?|hr\.?|h|min\.?|minuten|'
+      r'minutes?|mins?)(?![a-zäöü])'
+      r'(?:\s*(?:und\s*|and\s*)?(\d+)\s*(?:min\.?|minuten|minutes?|mins?)'
+      r'(?![a-zäöü]))?';
 
   static final RegExp _labeledTime = RegExp(
     r'(gesamtzeit|gesamt|zubereitungszeit|zubereitung|arbeitszeit|'
     r'vorbereitungszeit|vorbereitung|kochzeit|backzeit|garzeit|ruhezeit|'
-    r'gehzeit|wartezeit|kühlzeit|zeit|dauer|aktiv|passiv)\s*[:\-–]?\s*'
-    r'(?:ca\.?\s*|etwa\s*|circa\s*|rund\s*)?'
+    r'gehzeit|wartezeit|kühlzeit|zeit|dauer|aktiv|passiv|'
+    r'total time|total|ready in|prep(?:aration)? time|prep|'
+    r'cook(?:ing)? time|bak(?:e|ing) time|chill(?:ing)? time|'
+    r'rest(?:ing)? time|inactive time|active time|hands-on time|'
+    r'(?:rising|proving|marinating) time|time|bake|cook)\s*[:\-–]?\s*'
+    r'(?:ca\.?\s*|etwa\s*|circa\s*|rund\s*|about\s*|approx\.?\s*)?'
     '$_duration',
     caseSensitive: false,
   );
@@ -786,6 +942,14 @@ abstract final class _Meta {
     }
     final result = <String, int>{};
     for (final match in matches) {
+      // „Bake: 25 min“ ja, „Bake 25 minutes until golden.“ ist ein Schritt.
+      final label = match[1]!.toLowerCase();
+      if ((label == 'bake' || label == 'cook') &&
+          !RegExp(r'^\s*[:\-–]')
+              .hasMatch(clean.substring(match.start + label.length)) &&
+          !RegExp(r'^\s*(?:$|[|·•,;/])').hasMatch(clean.substring(match.end))) {
+        continue;
+      }
       final minutes = _minutesOf(match, 2);
       if (minutes == null) continue;
       result.putIfAbsent(_timeKind(match[1]!.toLowerCase()), () => minutes);
@@ -800,6 +964,12 @@ abstract final class _Meta {
     'vorbereitungszeit' || 'vorbereitung' => 'vorbereitung',
     'kochzeit' || 'garzeit' => 'kochen',
     'backzeit' => 'backen',
+    'total time' || 'total' || 'ready in' => 'gesamt',
+    'time' => 'zubereitung',
+    'prep time' || 'preparation time' || 'prep' => 'vorbereitung',
+    'cook time' || 'cooking time' || 'cook' => 'kochen',
+    'bake time' || 'baking time' || 'bake' => 'backen',
+    'active time' || 'hands-on time' => 'arbeit',
     _ => 'pause',
   };
 
@@ -813,7 +983,7 @@ abstract final class _Meta {
         : Quantities.parseNumber(upperText) ?? lower;
     if (value == null) return null;
     final unit = match[first + 2]!.toLowerCase();
-    final isHours = unit.startsWith('st') || unit == 'h';
+    final isHours = unit.startsWith('st') || unit.startsWith('h');
     final extra = int.tryParse(match[first + 3] ?? '') ?? 0;
     final minutes = (isHours ? value * 60 : value).round() + extra;
     return minutes > 0 && minutes < 100000 ? minutes : null;
@@ -821,7 +991,9 @@ abstract final class _Meta {
 
   static final RegExp _other = RegExp(
     r'^(?:schwierigkeit(?:sgrad)?|level|kalorien|nährwerte?|brennwert|'
-    r'pro portion|pro stück|eiweiß|kohlenhydrate|fett|kcal|\d+\s*kcal)\b',
+    r'pro portion|pro stück|eiweiß|kohlenhydrate|fett|kcal|\d+\s*kcal|'
+    r'difficulty|calories|nutrition(?:al)?(?: info(?:rmation)?)?|'
+    r'per serving|carbs|carbohydrates|protein|fat)\b',
     caseSensitive: false,
   );
 
@@ -948,6 +1120,26 @@ abstract final class _Classify {
     r'mit |oder |und |bzw|sowie|alternativ|z\.\s?b\.|aus |vom |von |etwa |ca\.)',
     unicode: true,
   );
+
+  // Wörter englischer Zusätze einer Zutat („finely chopped“, „cut into
+  // 1-inch cubes“, „at room temperature“, „plus more for dusting“).
+  static final RegExp _englishPreparationWord = RegExp(
+    r'^(?:\p{L}+ed|\p{L}+ly|and|or|into|in|cut|at|room|temperature|plus|'
+    r'more|for|to|taste|divided|optional|such|as|about|thin|thick|small|'
+    r'bite-size|bite-sized|pieces?|cubes?|slices?|chunks?|rings?|strips?|'
+    r'wedges?|halves|lengthwise|crosswise|serving|garnish|dusting|the|a|'
+    r'if|needed|of|on|off|skin|seeds|[\d/½¼¾.,-]+(?:-?inch|cm)?)$',
+    unicode: true,
+  );
+
+  /// Zeile, die nur aus Zusätzen besteht („finely chopped“), aber nicht
+  /// „chopped parsley“, das eine eigene Zutat ist.
+  static bool isEnglishPreparation(String text) {
+    final words = _words(
+      text.toLowerCase().replaceAll(RegExp(r'[,;:()]'), ' '),
+    );
+    return words.isNotEmpty && words.every(_englishPreparationWord.hasMatch);
+  }
 
   /// Zutatenzeile für den Editor: „Mehl 250 g“ wird „250 g Mehl“, damit
   /// die Menge beim Umrechnen erkannt wird.
