@@ -277,3 +277,28 @@ final class TextRecognitionTests: XCTestCase {
       TextRecognitionChannel.topLeftBox(CGRect(x: 2, y: 2, width: 1, height: 1)), .zero)
   }
 }
+
+/// Prüft Begrenzung und Dateinamen der gescannten Kochbuchseiten.
+final class DocumentScanPagesTests: XCTestCase {
+  func testKeepsAtMostSixPages() {
+    XCTAssertEqual(DocumentScanPages.maxPages, 6)
+    XCTAssertEqual(DocumentScanPages.keptPageCount(of: 0), 0)
+    XCTAssertEqual(DocumentScanPages.keptPageCount(of: 2), 2)
+    XCTAssertEqual(DocumentScanPages.keptPageCount(of: 6), 6)
+    XCTAssertEqual(DocumentScanPages.keptPageCount(of: 9), 6)
+    XCTAssertEqual(DocumentScanPages.keptPageCount(of: -1), 0)
+  }
+
+  func testFileNamesCountPagesFromOne() {
+    XCTAssertEqual(
+      DocumentScanPages.fileName(session: "ABC", page: 0), "foodlog-scan-ABC-1.jpg")
+    XCTAssertEqual(
+      DocumentScanPages.fileName(session: "ABC", page: 5), "foodlog-scan-ABC-6.jpg")
+  }
+
+  func testFilesLieInTheGivenDirectory() {
+    let directory = URL(fileURLWithPath: "/tmp/scan", isDirectory: true)
+    let url = DocumentScanPages.fileURL(session: "ABC", page: 1, in: directory)
+    XCTAssertEqual(url.path(percentEncoded: false), "/tmp/scan/foodlog-scan-ABC-2.jpg")
+  }
+}

@@ -27,19 +27,101 @@ void main() {
         .setMockMethodCallHandler(_channel, null);
   });
 
-  test('verfügbar, wenn iOS „available“ meldet', () async {
+  test('Foto und Scan verfügbar, wenn iOS beides meldet', () async {
     answer((_) async => 'available');
-    expect(await reader.isAvailable(), isTrue);
+    expect(await reader.availableSources(), {
+      RecipeImageSource.photoLibrary,
+      RecipeImageSource.documentScan,
+    });
+    expect(calls.map((call) => call.method), [
+      'availability',
+      'scanAvailability',
+    ]);
+  });
+
+  test('ohne geeignete Kamera nur Foto', () async {
+    answer(
+      (call) async =>
+          call.method == 'availability' ? 'available' : 'unsupported',
+    );
+    expect(await reader.availableSources(), {RecipeImageSource.photoLibrary});
+  });
+
+  test('ohne Texterkennung auch kein Scan', () async {
+    answer((_) async => 'unavailable');
+    expect(await reader.availableSources(), isEmpty);
     expect(calls.single.method, 'availability');
   });
 
   test('ohne Kanal (z. B. Android) nicht verfügbar, ohne Absturz', () async {
-    expect(await reader.isAvailable(), isFalse);
+    expect(await reader.availableSources(), isEmpty);
   });
 
   test('Fehler beim Prüfen gilt als nicht verfügbar', () async {
     answer((_) async => throw PlatformException(code: 'broken'));
-    expect(await reader.isAvailable(), isFalse);
+    expect(await reader.availableSources(), isEmpty);
+  });
+
+  test('Scan liefert die Seiten in Reihenfolge', () async {
+    answer(
+      (_) async => {
+        'paths': ['/tmp/seite-1.jpg', '/tmp/seite-2.jpg', 3],
+        'pageCount': 2,
+      },
+    );
+    final picked = await reader.pickImages(RecipeImageSource.documentScan);
+    expect(calls.single.method, 'scanDocument');
+    expect(picked.paths, ['/tmp/seite-1.jpg', '/tmp/seite-2.jpg']);
+    expect(picked.omittedPages, 0);
+  });
+
+  test('Abbruch des Scans liefert nichts, ohne Fehler', () async {
+    answer((_) async => null);
+    final picked = await reader.pickImages(RecipeImageSource.documentScan);
+    expect(picked.isEmpty, isTrue);
+  });
+
+  test('Seiten über der Höchstzahl werden gemeldet und gelöscht', () async {
+    final directory = Directory.systemTemp.createTempSync('foodlog_scan_');
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final files = [
+      for (var page = 1; page <= RecipeImageReader.maxScanPages + 1; page++)
+        File('${directory.path}/seite-$page.jpg')..writeAsBytesSync([page]),
+    ];
+    answer(
+      (_) async => {
+        'paths': [for (final file in files) file.path],
+        'pageCount': 9,
+      },
+    );
+    final picked = await reader.pickImages(RecipeImageSource.documentScan);
+    expect(picked.paths, hasLength(RecipeImageReader.maxScanPages));
+    expect(picked.paths.first, files.first.path);
+    expect(picked.omittedPages, 9 - RecipeImageReader.maxScanPages);
+    expect(files.last.existsSync(), isFalse);
+    expect(files.first.existsSync(), isTrue);
+  });
+
+  test('verweigerte Kamera kommt als CameraAccessDeniedException', () async {
+    answer((_) async => throw PlatformException(code: 'camera_denied'));
+    expect(
+      () => reader.pickImages(RecipeImageSource.documentScan),
+      throwsA(isA<CameraAccessDeniedException>()),
+    );
+  });
+
+  test('andere Fehler des Scans werden weitergegeben', () async {
+    answer((_) async => throw PlatformException(code: 'scan_failed'));
+    expect(
+      () => reader.pickImages(RecipeImageSource.documentScan),
+      throwsA(
+        isA<PlatformException>().having(
+          (error) => error.code,
+          'code',
+          'scan_failed',
+        ),
+      ),
+    );
   });
 
   test('erkannte Zeilen werden mit Lage übernommen', () async {

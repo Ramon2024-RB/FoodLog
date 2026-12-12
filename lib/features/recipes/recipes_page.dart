@@ -37,9 +37,9 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
   bool _hasPantry = false;
   CookSuggestions? _suggestions;
 
-  /// Texterkennung auf dem Gerät möglich (nur iOS); sonst wird die
-  /// Übernahme aus Fotos nicht angeboten.
-  bool _canReadImages = false;
+  /// Bildquellen der Übernahme, die das Gerät anbietet (nur iOS); ohne
+  /// Texterkennung leer, dann fehlen Foto und Scan.
+  Set<RecipeImageSource> _imageSources = const {};
   bool _readerChecked = false;
 
   static const int _recentCount = 5;
@@ -65,8 +65,8 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
   }
 
   Future<void> _checkReader(RecipeImageReader reader) async {
-    final available = await reader.isAvailable();
-    if (mounted) setState(() => _canReadImages = available);
+    final sources = await reader.availableSources();
+    if (mounted) setState(() => _imageSources = sources);
   }
 
   @override
@@ -129,11 +129,8 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
     await showRecipeEditor(context, stores: stores);
   }
 
-  Future<void> _addRecipe() => showAddRecipeOptions(
-    context,
-    stores: stores,
-    canReadImages: _canReadImages,
-  );
+  Future<void> _addRecipe() =>
+      showAddRecipeOptions(context, stores: stores, sources: _imageSources);
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +166,17 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
                   child: const Text('Rezept anlegen'),
                 ),
                 const SizedBox(height: 8),
-                if (_canReadImages)
+                if (_imageSources.contains(RecipeImageSource.documentScan))
+                  TextButton.icon(
+                    onPressed: () => importRecipeFromImages(
+                      context,
+                      stores: stores,
+                      source: RecipeImageSource.documentScan,
+                    ),
+                    icon: const Icon(Icons.document_scanner_rounded),
+                    label: const Text('Kochbuchseite scannen'),
+                  ),
+                if (_imageSources.contains(RecipeImageSource.photoLibrary))
                   TextButton.icon(
                     onPressed: () => importRecipeFromImages(
                       context,

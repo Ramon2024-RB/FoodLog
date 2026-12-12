@@ -23,7 +23,8 @@ import 'recipe_search.dart';
 /// Mit [draft] ist der Editor mit einem automatisch erkannten Rezept
 /// vorbefüllt (Übernahme aus Foto oder Text); gespeichert wird erst nach
 /// Prüfung. [sourceImage] ist das erste Bild der Übernahme; es kann
-/// ausdrücklich als Rezeptfoto gewählt werden.
+/// ausdrücklich als Rezeptfoto gewählt werden. [importNotice] ergänzt den
+/// Hinweis oben (z. B. nicht ausgewertete Scanseiten).
 Future<bool> showRecipeEditor(
   BuildContext context, {
   required Stores stores,
@@ -32,6 +33,7 @@ Future<bool> showRecipeEditor(
   bool favorite = false,
   RecipeDraft? draft,
   String? sourceImage,
+  String? importNotice,
 }) async {
   // In dieser Sitzung kopierte Fotodateien; was nicht gespeichert wird,
   // wird danach wieder gelöscht.
@@ -46,6 +48,7 @@ Future<bool> showRecipeEditor(
       favorite: favorite,
       draft: recipe == null ? draft : null,
       sourceImage: recipe == null ? sourceImage : null,
+      importNotice: importNotice,
       addedPaths: addedPaths,
       usedPaths: usedPaths,
     ),
@@ -101,6 +104,7 @@ class _RecipeEditor extends StatefulWidget {
     required this.favorite,
     required this.draft,
     required this.sourceImage,
+    required this.importNotice,
     required this.addedPaths,
     required this.usedPaths,
   });
@@ -111,6 +115,7 @@ class _RecipeEditor extends StatefulWidget {
   final bool favorite;
   final RecipeDraft? draft;
   final String? sourceImage;
+  final String? importNotice;
   final Set<String> addedPaths;
   final Set<String> usedPaths;
 
@@ -548,7 +553,11 @@ class _RecipeEditorState extends State<_RecipeEditor> {
       hasChanges: _hasChanges,
       onSave: _save,
       children: [
-        if (widget.draft != null) _ImportBanner(unassigned: _unassigned.length),
+        if (widget.draft != null)
+          _ImportBanner(
+            unassigned: _unassigned.length,
+            notice: widget.importNotice,
+          ),
         const SizedBox(height: 8),
         _CoverPicker(
           photo: _cover == null
@@ -821,9 +830,12 @@ enum _LineTarget { ingredient, step, notes, discard }
 
 /// Hinweis oben im Editor nach einer automatischen Übernahme.
 class _ImportBanner extends StatelessWidget {
-  const _ImportBanner({required this.unassigned});
+  const _ImportBanner({required this.unassigned, required this.notice});
 
   final int unassigned;
+
+  /// Zusätzlicher Hinweis der Übernahme oder `null`.
+  final String? notice;
 
   @override
   Widget build(BuildContext context) {
@@ -865,9 +877,9 @@ class _ImportBanner extends StatelessWidget {
                         color: colors.onPrimarySoft,
                       ),
                     ),
-                    if (detail != null)
+                    for (final line in [?notice, ?detail])
                       Text(
-                        detail,
+                        line,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.onPrimarySoft,
                         ),

@@ -33,7 +33,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>FoodLog nutzt die Kamera nur, wenn du ein Foto für ein Rezept aufnehmen möchtest. Die Fotos bleiben ausschließlich auf deinem iPhone.</string>
+	<string>FoodLog nutzt die Kamera nur, wenn du ein Foto für ein Rezept aufnehmen oder Rezeptseiten aus einem Kochbuch scannen möchtest. Der Text wird nur auf dem iPhone ausgewertet; Fotos und Scans bleiben ausschließlich auf deinem iPhone.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>FoodLog nutzt das Mikrofon, damit du Artikel per Sprache auf die Einkaufsliste setzen kannst.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

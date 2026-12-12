@@ -8,12 +8,31 @@ import '../../../domain/text_layout.dart';
 
 /// Woher die Bilder für die Rezeptübernahme kommen.
 ///
-/// Weitere Quellen (z. B. ein Dokumentenscan mit mehreren Seiten) liefern
-/// ebenfalls eine Liste von Bilddateien und durchlaufen danach dieselbe
-/// Texterkennung, Zeilenordnung und Zuordnung.
+/// Jede Quelle liefert eine Liste von Bilddateien; danach laufen alle durch
+/// dieselbe Texterkennung, Zeilenordnung und Zuordnung.
 enum RecipeImageSource {
   /// Fotos oder Screenshots aus der Fotomediathek.
   photoLibrary,
+
+  /// Kochbuchseiten mit dem Dokumentenscanner der Kamera (iOS, auch
+  /// mehrere Seiten). Die Seiten kommen bereits zugeschnitten und entzerrt.
+  documentScan,
+}
+
+/// Ausgewählte oder gescannte Bilder in der Reihenfolge des Rezepts.
+class PickedImages {
+  const PickedImages(this.paths, {this.omittedPages = 0});
+
+  /// Nichts ausgewählt („Abbrechen“).
+  static const PickedImages none = PickedImages([]);
+
+  /// Pfade der temporären Bilddateien.
+  final List<String> paths;
+
+  /// Gescannte Seiten über der Höchstzahl, die nicht ausgewertet werden.
+  final int omittedPages;
+
+  bool get isEmpty => paths.isEmpty;
 }
 
 /// Die Texterkennung ist fehlgeschlagen (Bild nicht lesbar oder Fehler der
@@ -27,6 +46,14 @@ class TextRecognitionException implements Exception {
   String toString() => 'TextRecognitionException($code)';
 }
 
+/// Der Zugriff auf die Kamera ist in den Einstellungen nicht erlaubt.
+class CameraAccessDeniedException implements Exception {
+  const CameraAccessDeniedException();
+
+  @override
+  String toString() => 'CameraAccessDeniedException';
+}
+
 /// Bilder auswählen und Text darauf erkennen – ausschließlich auf dem
 /// Gerät, ohne Netzwerk.
 abstract interface class RecipeImageReader {
@@ -34,13 +61,21 @@ abstract interface class RecipeImageReader {
   /// Screenshots).
   static const int maxImages = 4;
 
-  /// `true`, wenn Texterkennung auf diesem Gerät möglich ist. Sonst wird
-  /// die Übernahme aus Fotos nicht angeboten.
-  Future<bool> isAvailable();
+  /// Höchstzahl ausgewerteter Seiten eines Dokumentenscans; weitere Seiten
+  /// verwirft das Gerät (gleicher Wert in
+  /// `ios/Runner/DocumentScanner.swift`).
+  static const int maxScanPages = 6;
 
-  /// Lässt Bilder auswählen; liefert die Pfade temporärer Kopien in der
-  /// gewählten Reihenfolge oder eine leere Liste bei „Abbrechen“.
-  Future<List<String>> pickImages(RecipeImageSource source);
+  /// Quellen, die auf diesem Gerät angeboten werden. Leer, wenn keine
+  /// Texterkennung möglich ist; der Dokumentenscan zusätzlich nur mit
+  /// geeigneter Kamera.
+  Future<Set<RecipeImageSource>> availableSources();
+
+  /// Lässt Bilder auswählen bzw. Seiten scannen; liefert die Pfade
+  /// temporärer Dateien in der Reihenfolge des Rezepts oder
+  /// [PickedImages.none] bei „Abbrechen“. Wirft
+  /// [CameraAccessDeniedException], wenn die Kamera nicht erlaubt ist.
+  Future<PickedImages> pickImages(RecipeImageSource source);
 
   /// Erkannte Zeilen eines Bildes mit ihrer Lage.
   Future<List<RecognizedLine>> recognizeText(String path);
@@ -49,29 +84,41 @@ abstract interface class RecipeImageReader {
   Future<void> discardImages(List<String> paths);
 }
 
-/// Bildauswahl über image_picker und Texterkennung über den Kanal
-/// `foodlog/text_recognition` (siehe
-/// `ios/Runner/TextRecognitionChannel.swift`).
+/// Bildauswahl über image_picker, Dokumentenscan und Texterkennung über den
+/// Kanal `foodlog/text_recognition` (siehe
+/// `ios/Runner/TextRecognitionChannel.swift` und
+/// `ios/Runner/DocumentScanner.swift`).
 class PlatformRecipeImageReader implements RecipeImageReader {
   static const MethodChannel _channel = MethodChannel(
     'foodlog/text_recognition',
   );
 
   @override
-  Future<bool> isAvailable() async {
+  Future<Set<RecipeImageSource>> availableSources() async {
+    if (!await _isAvailable('availability')) return const {};
+    return {
+      RecipeImageSource.photoLibrary,
+      if (await _isAvailable('scanAvailability'))
+        RecipeImageSource.documentScan,
+    };
+  }
+
+  /// Fragt eine Verfügbarkeit ab; ohne Kanal (z. B. Android) oder bei
+  /// Fehlern gilt sie als nicht gegeben.
+  Future<bool> _isAvailable(String method) async {
     try {
-      return await _channel.invokeMethod<String>('availability') == 'available';
+      return await _channel.invokeMethod<String>(method) == 'available';
     } on MissingPluginException {
-      // Nur die iOS-App hat eine Texterkennung.
+      // Nur die iOS-App hat Texterkennung und Dokumentenscanner.
       return false;
     } on PlatformException catch (error) {
-      debugPrint('FoodLog: Texterkennung nicht prüfbar – $error');
+      debugPrint('FoodLog: Verfügbarkeit ($method) nicht prüfbar – $error');
       return false;
     }
   }
 
   @override
-  Future<List<String>> pickImages(RecipeImageSource source) async {
+  Future<PickedImages> pickImages(RecipeImageSource source) async {
     switch (source) {
       case RecipeImageSource.photoLibrary:
         // Volle Auflösung ohne erneute Komprimierung, damit kleine Schrift
@@ -81,11 +128,46 @@ class PlatformRecipeImageReader implements RecipeImageReader {
           limit: RecipeImageReader.maxImages,
           requestFullMetadata: false,
         );
-        return [
+        return PickedImages([
           for (final file in picked.take(RecipeImageReader.maxImages))
             file.path,
-        ];
+        ]);
+      case RecipeImageSource.documentScan:
+        return _scanDocument();
     }
+  }
+
+  /// Öffnet den Dokumentenscanner. Das Gerät schreibt höchstens
+  /// [RecipeImageReader.maxScanPages] Seiten als JPEG in den temporären
+  /// Ordner der App und meldet die Gesamtzahl gescannter Seiten.
+  Future<PickedImages> _scanDocument() async {
+    final Map<Object?, Object?>? result;
+    try {
+      result = await _channel.invokeMapMethod<Object?, Object?>('scanDocument');
+    } on PlatformException catch (error) {
+      if (error.code == 'camera_denied') {
+        throw const CameraAccessDeniedException();
+      }
+      rethrow;
+    }
+    // `null` = vom Nutzer abgebrochen.
+    if (result == null) return PickedImages.none;
+    final paths = [
+      for (final path in result['paths'] as List<Object?>? ?? const [])
+        if (path is String && path.isNotEmpty) path,
+    ];
+    final kept = paths.take(RecipeImageReader.maxScanPages).toList();
+    // Mehr Seiten als erlaubt sollte das Gerät nicht liefern; sicherheitshalber
+    // werden sie nicht ausgewertet und sofort gelöscht.
+    await discardImages(paths.skip(kept.length).toList());
+    final pageCount = switch (result['pageCount']) {
+      final int count => count,
+      _ => paths.length,
+    };
+    return PickedImages(
+      kept,
+      omittedPages: pageCount > kept.length ? pageCount - kept.length : 0,
+    );
   }
 
   @override

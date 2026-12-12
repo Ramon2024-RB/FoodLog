@@ -99,10 +99,23 @@ class FakeSpeechInput implements SpeechInput {
 /// Bildauswahl und Texterkennung ohne Plattform: liefert vorgegebene
 /// Bilder und Zeilen.
 class FakeRecipeImageReader implements RecipeImageReader {
+  /// Texterkennung verfügbar (Foto und Text-Übernahme aus Bildern).
   bool available = true;
 
-  /// Pfade, die die Auswahl liefert (leer = abgebrochen).
+  /// Dokumentenscanner verfügbar (nur mit Texterkennung angeboten).
+  bool canScan = true;
+
+  /// Pfade, die Auswahl oder Scan liefern (leer = abgebrochen).
   List<String> picked = [];
+
+  /// Gescannte Seiten über der Höchstzahl.
+  int omittedPages = 0;
+
+  /// Angefragte Quellen in der Reihenfolge der Aufrufe.
+  final List<RecipeImageSource> sources = [];
+
+  /// Fehler, mit dem Auswahl oder Scan scheitern, oder `null`.
+  Object? pickFailure;
 
   /// Erkannte Zeilen je Bildpfad.
   Map<String, List<RecognizedLine>> lines = {};
@@ -113,10 +126,17 @@ class FakeRecipeImageReader implements RecipeImageReader {
   final List<String> discarded = [];
 
   @override
-  Future<bool> isAvailable() async => available;
+  Future<Set<RecipeImageSource>> availableSources() async => {
+    if (available) RecipeImageSource.photoLibrary,
+    if (available && canScan) RecipeImageSource.documentScan,
+  };
 
   @override
-  Future<List<String>> pickImages(RecipeImageSource source) async => picked;
+  Future<PickedImages> pickImages(RecipeImageSource source) async {
+    sources.add(source);
+    if (pickFailure case final failure?) throw failure;
+    return PickedImages(picked, omittedPages: omittedPages);
+  }
 
   @override
   Future<List<RecognizedLine>> recognizeText(String path) async {

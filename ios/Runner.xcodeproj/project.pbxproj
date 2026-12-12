@@ -23,6 +23,7 @@
 		EEE80A8EC76F8836A2EBEA47 /* ShortcutBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F66AD05B1B187454EBEDF26 /* ShortcutBridge.swift */; };
 		0E272C3F55AD91AFFBFBF3BE /* SpeechInputChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91A19A65132855CA95F54940 /* SpeechInputChannel.swift */; };
 		84CAD078722FDD65A5382662 /* TextRecognitionChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F014A511FB3D1D10CE78F26 /* TextRecognitionChannel.swift */; };
+		FA3A1146C911BD4EBE54D868 /* DocumentScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD50F6600E865C79ACA51D06 /* DocumentScanner.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -73,6 +74,7 @@
 		9F66AD05B1B187454EBEDF26 /* ShortcutBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutBridge.swift; sourceTree = "<group>"; };
 		91A19A65132855CA95F54940 /* SpeechInputChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechInputChannel.swift; sourceTree = "<group>"; };
 		8F014A511FB3D1D10CE78F26 /* TextRecognitionChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextRecognitionChannel.swift; sourceTree = "<group>"; };
+		BD50F6600E865C79ACA51D06 /* DocumentScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentScanner.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -144,6 +146,7 @@
 				9F66AD05B1B187454EBEDF26 /* ShortcutBridge.swift */,
 				91A19A65132855CA95F54940 /* SpeechInputChannel.swift */,
 				8F014A511FB3D1D10CE78F26 /* TextRecognitionChannel.swift */,
+				BD50F6600E865C79ACA51D06 /* DocumentScanner.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -312,6 +315,7 @@
 				EEE80A8EC76F8836A2EBEA47 /* ShortcutBridge.swift in Sources */,
 				0E272C3F55AD91AFFBFBF3BE /* SpeechInputChannel.swift in Sources */,
 				84CAD078722FDD65A5382662 /* TextRecognitionChannel.swift in Sources */,
+				FA3A1146C911BD4EBE54D868 /* DocumentScanner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

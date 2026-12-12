@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:foodlog/data/models/recipe.dart';
 import 'package:foodlog/data/recipe_storage.dart';
 import 'package:foodlog/domain/text_layout.dart';
+import 'package:foodlog/features/recipes/import/recipe_image_reader.dart';
 import 'package:foodlog/widgets/editor_sheet.dart';
 import 'package:foodlog/widgets/floating_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,15 +80,38 @@ void main() {
     await _openRecipes(tester);
   }
 
-  testWidgets('„+“ bietet drei Wege an, Foto nur mit Texterkennung', (
+  testWidgets('„+“ bietet vier Wege an, „Kochbuchseite scannen“ oben', (
     tester,
   ) async {
     await start(tester);
     await _openAddOptions(tester);
     expect(_inSheet('Rezept hinzufügen'), findsOneWidget);
+    expect(_inSheet('Kochbuchseite scannen'), findsOneWidget);
+    expect(_inSheet('Mit der Kamera, auch mehrere Seiten'), findsOneWidget);
     expect(_inSheet('Neues Rezept'), findsOneWidget);
     expect(_inSheet('Aus Foto oder Screenshot'), findsOneWidget);
     expect(_inSheet('Text einfügen'), findsOneWidget);
+    expect(
+      tester.getTopLeft(_inSheet('Kochbuchseite scannen')).dy,
+      lessThan(tester.getTopLeft(_inSheet('Neues Rezept')).dy),
+    );
+  });
+
+  testWidgets('ohne Dokumentenscanner (z. B. Simulator) fehlt nur der Scan', (
+    tester,
+  ) async {
+    harness = AppHarness.create();
+    harness.imageReader.canScan = false;
+    await tester.runAsync(() async {
+      await harness.database();
+      await harness.settings.hideGettingStarted();
+    });
+    await harness.pump(tester);
+    await _openRecipes(tester);
+    expect(find.text('Kochbuchseite scannen'), findsNothing);
+    await _openAddOptions(tester);
+    expect(find.text('Kochbuchseite scannen'), findsNothing);
+    expect(_inSheet('Aus Foto oder Screenshot'), findsOneWidget);
   });
 
   testWidgets('ohne Texterkennung (z. B. Android) fehlt „Aus Foto“', (
@@ -104,13 +128,15 @@ void main() {
     await _openAddOptions(tester);
     expect(_inSheet('Neues Rezept'), findsOneWidget);
     expect(find.text('Aus Foto oder Screenshot'), findsNothing);
+    expect(find.text('Kochbuchseite scannen'), findsNothing);
     expect(_inSheet('Text einfügen'), findsOneWidget);
   });
 
-  testWidgets('leerer Zustand bietet Foto und Text an', (tester) async {
+  testWidgets('leerer Zustand bietet Scan, Foto und Text an', (tester) async {
     await start(tester);
     expect(find.text('Noch keine Rezepte'), findsOneWidget);
     expect(find.text('Rezept anlegen'), findsOneWidget);
+    expect(find.text('Kochbuchseite scannen'), findsOneWidget);
     expect(find.text('Aus Foto oder Screenshot'), findsOneWidget);
     expect(find.text('Text einfügen'), findsOneWidget);
   });
@@ -300,5 +326,131 @@ void main() {
     await _choose(tester, 'Aus Foto oder Screenshot');
     expect(harness.imageReader.recognized, isEmpty);
     expect(find.text('Noch keine Rezepte'), findsOneWidget);
+  });
+
+  testWidgets('Scan: zwei Seiten füllen den Editor vor, Seiten werden nach '
+      'dem Schließen gelöscht', (tester) async {
+    await start(tester);
+    harness.imageReader
+      ..picked = ['/tmp/scan-1.jpg', '/tmp/scan-2.jpg']
+      ..lines = {
+        '/tmp/scan-1.jpg': [
+          _line('Linsensuppe', 0.05),
+          _line('Zutaten', 0.15),
+          _line('200 g rote Linsen', 0.185),
+          _line('1 Zwiebel', 0.22),
+        ],
+        '/tmp/scan-2.jpg': [
+          _line('Zubereitung', 0.05),
+          _line('Zwiebel anschwitzen.', 0.085),
+          _line('Linsen zugeben und 15 Minuten kochen.', 0.12),
+        ],
+      };
+    await _openAddOptions(tester);
+    await _choose(tester, 'Kochbuchseite scannen');
+
+    expect(harness.imageReader.sources, [RecipeImageSource.documentScan]);
+    expect(harness.imageReader.recognized, [
+      '/tmp/scan-1.jpg',
+      '/tmp/scan-2.jpg',
+    ]);
+    expect(find.text('Automatisch erkannt – bitte prüfen.'), findsOneWidget);
+    expect(find.text('Linsensuppe'), findsOneWidget);
+    expect(harness.imageReader.discarded, isEmpty);
+
+    await tester.tap(find.text('Speichern'));
+    await AppHarness.settle(tester);
+    final recipe = (await _storedRecipes(tester)).single;
+    expect(recipe.title, 'Linsensuppe');
+    expect(recipe.ingredientLines, ['200 g rote Linsen', '1 Zwiebel']);
+    expect(recipe.steps, [
+      'Zwiebel anschwitzen.',
+      'Linsen zugeben und 15 Minuten kochen.',
+    ]);
+    expect(harness.imageReader.discarded, [
+      '/tmp/scan-1.jpg',
+      '/tmp/scan-2.jpg',
+    ]);
+  });
+
+  testWidgets('Scan mit mehr als 6 Seiten weist auf die ausgewerteten hin', (
+    tester,
+  ) async {
+    await start(tester);
+    harness.imageReader
+      ..picked = [for (var page = 1; page <= 6; page++) '/tmp/s$page.jpg']
+      ..omittedPages = 2
+      ..lines = {
+        '/tmp/s1.jpg': [
+          _line('Linsensuppe', 0.05),
+          _line('Zutaten', 0.15),
+          _line('200 g rote Linsen', 0.185),
+        ],
+      };
+    await _openAddOptions(tester);
+    await _choose(tester, 'Kochbuchseite scannen');
+
+    expect(
+      find.text('Ausgewertet wurden die ersten 6 von 8 Seiten.'),
+      findsOneWidget,
+    );
+    expect(find.text('Linsensuppe'), findsOneWidget);
+
+    // Die erste Seite lässt sich ausdrücklich als Rezeptfoto wählen.
+    await tester.tap(find.text('Foto hinzufügen'));
+    await AppHarness.settle(tester);
+    expect(find.text('Erstes Bild der Übernahme'), findsOneWidget);
+  });
+
+  testWidgets('Abbruch des Scans ändert nichts und meldet nichts', (
+    tester,
+  ) async {
+    await start(tester);
+    await _openAddOptions(tester);
+    await _choose(tester, 'Kochbuchseite scannen');
+    expect(harness.imageReader.sources, [RecipeImageSource.documentScan]);
+    expect(harness.imageReader.recognized, isEmpty);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.text('Text wird erkannt …'), findsNothing);
+    expect(find.text('Noch keine Rezepte'), findsOneWidget);
+  });
+
+  testWidgets('gescannte Seite ohne Text: Meldung, Seite wird gelöscht', (
+    tester,
+  ) async {
+    await start(tester);
+    harness.imageReader.picked = ['/tmp/leer-scan.jpg'];
+    await _openAddOptions(tester);
+    await _choose(tester, 'Kochbuchseite scannen');
+    expect(find.text('Auf der Seite wurde kein Text erkannt.'), findsOneWidget);
+    expect(harness.imageReader.discarded, ['/tmp/leer-scan.jpg']);
+  });
+
+  testWidgets('verweigerte Kamera: Hinweis auf die Einstellungen', (
+    tester,
+  ) async {
+    await start(tester);
+    harness.imageReader.pickFailure = const CameraAccessDeniedException();
+    await _openAddOptions(tester);
+    await _choose(tester, 'Kochbuchseite scannen');
+    expect(
+      find.text(
+        'Erlaube FoodLog in den Einstellungen den Zugriff auf die Kamera, '
+        'um Kochbuchseiten zu scannen.',
+      ),
+      findsOneWidget,
+    );
+    expect(harness.imageReader.recognized, isEmpty);
+  });
+
+  testWidgets('Fehler des Scans wird verständlich gemeldet', (tester) async {
+    await start(tester);
+    harness.imageReader.pickFailure = PlatformException(code: 'scan_failed');
+    await _openAddOptions(tester);
+    await _choose(tester, 'Kochbuchseite scannen');
+    expect(
+      find.textContaining('Der Scan konnte nicht übernommen werden.'),
+      findsOneWidget,
+    );
   });
 }

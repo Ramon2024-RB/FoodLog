@@ -13,26 +13,34 @@ import '../recipe_editor_sheet.dart';
 import 'recipe_image_reader.dart';
 
 /// Wege, ein Rezept anzulegen.
-enum _AddChoice { manual, image, text }
+enum _AddChoice { scan, manual, image, text }
 
-/// Auswahl hinter „+“ und im leeren Zustand der Rezepte: neu eingeben, aus
-/// Foto oder Screenshot übernehmen oder Text einfügen. Die Übernahme aus
-/// Fotos erscheint nur mit [canReadImages] (Texterkennung auf dem Gerät).
+/// Auswahl hinter „+“: Kochbuchseite scannen, neu eingeben, aus Foto oder
+/// Screenshot übernehmen oder Text einfügen. Scan und Foto erscheinen nur,
+/// wenn [sources] sie enthält (Texterkennung bzw. Dokumentenscanner auf dem
+/// Gerät).
 Future<void> showAddRecipeOptions(
   BuildContext context, {
   required Stores stores,
-  required bool canReadImages,
+  required Set<RecipeImageSource> sources,
 }) async {
   final choice = await showOptionsSheet<_AddChoice>(
     context,
     title: 'Rezept hinzufügen',
     options: [
+      if (sources.contains(RecipeImageSource.documentScan))
+        const SheetOption(
+          value: _AddChoice.scan,
+          label: 'Kochbuchseite scannen',
+          subtitle: 'Mit der Kamera, auch mehrere Seiten',
+          icon: Icons.document_scanner_rounded,
+        ),
       const SheetOption(
         value: _AddChoice.manual,
         label: 'Neues Rezept',
         icon: Icons.edit_note_rounded,
       ),
-      if (canReadImages)
+      if (sources.contains(RecipeImageSource.photoLibrary))
         const SheetOption(
           value: _AddChoice.image,
           label: 'Aus Foto oder Screenshot',
@@ -49,6 +57,12 @@ Future<void> showAddRecipeOptions(
   );
   if (choice == null || !context.mounted) return;
   switch (choice) {
+    case _AddChoice.scan:
+      await importRecipeFromImages(
+        context,
+        stores: stores,
+        source: RecipeImageSource.documentScan,
+      );
     case _AddChoice.manual:
       await showRecipeEditor(context, stores: stores);
     case _AddChoice.image:
@@ -62,29 +76,43 @@ Future<void> showAddRecipeOptions(
   }
 }
 
-/// Übernimmt ein Rezept aus Bildern: auswählen, Text erkennen, ordnen,
-/// zuordnen und im Editor zur Prüfung öffnen. Die temporären Bildkopien
-/// werden danach immer gelöscht.
+/// Übernimmt ein Rezept aus Bildern oder gescannten Seiten: auswählen bzw.
+/// scannen, Text erkennen, ordnen, zuordnen und im Editor zur Prüfung
+/// öffnen. Die temporären Bilddateien werden danach immer gelöscht.
 Future<void> importRecipeFromImages(
   BuildContext context, {
   required Stores stores,
   required RecipeImageSource source,
 }) async {
   final reader = AppScope.of(context).recipeImageReader;
-  final List<String> paths;
+  final scan = source == RecipeImageSource.documentScan;
+  final PickedImages picked;
   try {
-    paths = await reader.pickImages(source);
+    picked = await reader.pickImages(source);
+  } on CameraAccessDeniedException {
+    if (context.mounted) {
+      showMessage(
+        context,
+        'Erlaube FoodLog in den Einstellungen den Zugriff auf die Kamera, '
+        'um Kochbuchseiten zu scannen.',
+      );
+    }
+    return;
   } on Object catch (error) {
     if (context.mounted) {
       showFailure(
         context,
-        'Die Bilder konnten nicht geöffnet werden. Bitte versuche es noch '
-        'einmal.',
+        scan
+            ? 'Der Scan konnte nicht übernommen werden. Bitte versuche es '
+                  'noch einmal.'
+            : 'Die Bilder konnten nicht geöffnet werden. Bitte versuche es '
+                  'noch einmal.',
         error: error,
       );
     }
     return;
   }
+  final paths = picked.paths;
   if (paths.isEmpty) return;
   try {
     if (!context.mounted) return;
@@ -94,26 +122,34 @@ Future<void> importRecipeFromImages(
     if (!context.mounted) return;
     final draft = RecipeTextParser.parse(TextLayout.joinPages(pages));
     if (draft.isEmpty) {
-      showMessage(
-        context,
-        paths.length == 1
-            ? 'Auf dem Bild wurde kein Text erkannt.'
-            : 'Auf den Bildern wurde kein Text erkannt.',
-      );
+      showMessage(context, switch ((scan, paths.length)) {
+        (true, 1) => 'Auf der Seite wurde kein Text erkannt.',
+        (true, _) => 'Auf den Seiten wurde kein Text erkannt.',
+        (false, 1) => 'Auf dem Bild wurde kein Text erkannt.',
+        (false, _) => 'Auf den Bildern wurde kein Text erkannt.',
+      });
       return;
     }
+    final omitted = picked.omittedPages;
     await showRecipeEditor(
       context,
       stores: stores,
       draft: draft,
       sourceImage: paths.first,
+      importNotice: omitted > 0
+          ? 'Ausgewertet wurden die ersten ${paths.length} von '
+                '${paths.length + omitted} Seiten.'
+          : null,
     );
   } on Object catch (error) {
     if (context.mounted) {
       showFailure(
         context,
-        'Der Text konnte nicht erkannt werden. Bitte versuche es noch '
-        'einmal oder wähle ein schärferes Bild.',
+        scan
+            ? 'Der Text konnte nicht erkannt werden. Bitte versuche es noch '
+                  'einmal oder scanne die Seite erneut.'
+            : 'Der Text konnte nicht erkannt werden. Bitte versuche es noch '
+                  'einmal oder wähle ein schärferes Bild.',
         error: error,
       );
     }

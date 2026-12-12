@@ -2,11 +2,14 @@ import CoreGraphics
 import Flutter
 import Foundation
 import ImageIO
+import UIKit
 import Vision
 
-/// Texterkennung für die Rezeptübernahme aus Fotos und Screenshots (Kanal
-/// `foodlog/text_recognition`, Gegenstück
-/// lib/features/recipes/import/recipe_image_reader.dart).
+/// Texterkennung für die Rezeptübernahme aus Fotos, Screenshots und
+/// gescannten Kochbuchseiten (Kanal `foodlog/text_recognition`, Gegenstück
+/// lib/features/recipes/import/recipe_image_reader.dart). Den Scan selbst
+/// übernimmt `DocumentScanner` (Methoden `scanAvailability`,
+/// `scanDocument`).
 ///
 /// Erkannt wird mit `VNRecognizeTextRequest` ausschließlich auf dem Gerät;
 /// Vision nutzt dafür kein Netzwerk. Die App liest nur die Bilddatei, die ihr
@@ -20,12 +23,16 @@ import Vision
 @MainActor
 final class TextRecognitionChannel {
   private let channel: FlutterMethodChannel
+  /// Liefert den Flutter-ViewController, über dem der Scanner erscheint.
+  private let registrar: FlutterPluginRegistrar
+  private let scanner = DocumentScanner()
 
   private enum RecognitionError: Error {
     case unreadableImage
   }
 
   init(registrar: FlutterPluginRegistrar) {
+    self.registrar = registrar
     channel = FlutterMethodChannel(
       name: "foodlog/text_recognition",
       binaryMessenger: registrar.messenger()
@@ -45,6 +52,14 @@ final class TextRecognitionChannel {
       // Vision erkennt Text ab iOS 13 auf dem Gerät; die App setzt iOS 17
       // voraus.
       result("available")
+    case "scanAvailability":
+      result(DocumentScanner.isSupported ? "available" : "unsupported")
+    case "scanDocument":
+      guard let presenter = presentingViewController() else {
+        result(FlutterError(code: "no_view_controller", message: nil, details: nil))
+        return
+      }
+      scanner.scan(presentingFrom: presenter, result: result)
     case "recognize":
       guard let arguments = call.arguments as? [String: Any],
         let path = arguments["path"] as? String, !path.isEmpty
@@ -66,6 +81,15 @@ final class TextRecognitionChannel {
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  /// Oberster sichtbarer ViewController über der Flutter-Ansicht.
+  private func presentingViewController() -> UIViewController? {
+    var controller = registrar.viewController
+    while let presented = controller?.presentedViewController, !presented.isBeingDismissed {
+      controller = presented
+    }
+    return controller
   }
 
   private nonisolated static func dictionary(for line: RecognizedTextLine) -> [String: Any] {
