@@ -409,7 +409,7 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
   - Freitext kursiv ohne Bild; gekocht: `check_circle_rounded` `herb`, Titel `inkSecondary`.
 - Aktionen (langes Drücken): „Rezept öffnen“, „Gekocht“, „Portionen ändern“, „Verschieben …“, „Löschen“
   (rot). Wischen löscht mit Rückgängig.
-- **Rezept wählen** (Editor-Sheet): Suchfeld mit Fokus, Rezeptzeilen; nach Auswahl Zeile „Portionen“ mit
+- **Rezept wählen** (Editor-Sheet): Suchfeld (ohne Autofokus), Rezeptzeilen; nach Auswahl Zeile „Portionen“ mit
   Stepper (Start = „Ergibt“), rechts „Speichern“. **Freitext** (Dialog): Feld, Chips „Reste“, „Auswärts“, „Bestellt“.
 - **Verschieben** (Sheet): Tage dieser und der nächsten Woche als Liste, je Tag Chips „Mittag“/„Abend“.
   Ziel belegt → Dialog „Platz ist schon belegt“ mit „Tauschen“, „Ersetzen“ (rot), „Abbrechen“.
