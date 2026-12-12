@@ -437,6 +437,28 @@ class _RecipeEditorState extends State<_RecipeEditor> {
     step.controller.dispose();
   }
 
+  /// Verschiebt einen Eintrag von [from] an die Stelle [to] (Index nach dem
+  /// Verschieben). Schrittfotos hängen am Schritt und wandern mit; ihr
+  /// Index ergibt sich erst beim Speichern aus der Reihenfolge.
+  void _move<T>(List<T> list, int from, int to) {
+    if (from == to || to < 0 || to >= list.length) return;
+    setState(() => list.insert(to, list.removeAt(from)));
+  }
+
+  /// VoiceOver-Aktionen „Nach oben“ und „Nach unten“, weil Ziehen mit
+  /// VoiceOver mühsam ist.
+  Map<CustomSemanticsAction, VoidCallback> _moveActions<T>(
+    List<T> list,
+    int index,
+  ) => {
+    if (index > 0)
+      const CustomSemanticsAction(label: 'Nach oben'): () =>
+          _move(list, index, index - 1),
+    if (index < list.length - 1)
+      const CustomSemanticsAction(label: 'Nach unten'): () =>
+          _move(list, index, index + 1),
+  };
+
   /// Übernimmt eine nicht zugeordnete Zeile als Zutat, Schritt oder Notiz
   /// oder verwirft sie.
   Future<void> _assignLine(String line) async {
@@ -705,10 +727,7 @@ class _RecipeEditorState extends State<_RecipeEditor> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               buildDefaultDragHandles: false,
-              onReorderItem: (from, to) => setState(() {
-                final item = _ingredients.removeAt(from);
-                _ingredients.insert(to, item);
-              }),
+              onReorderItem: (from, to) => _move(_ingredients, from, to),
               children: [
                 for (final (index, item) in _ingredients.indexed)
                   Dismissible(
@@ -758,21 +777,9 @@ class _RecipeEditorState extends State<_RecipeEditor> {
                                     label: 'Löschen',
                                   ): () =>
                                       _removeIngredient(item),
+                                  ..._moveActions(_ingredients, index),
                                 },
-                                child: ReorderableDragStartListener(
-                                  index: index,
-                                  child: Tooltip(
-                                    message: 'Verschieben',
-                                    child: SizedBox(
-                                      width: 44,
-                                      height: 44,
-                                      child: Icon(
-                                        Icons.drag_handle_rounded,
-                                        color: colors.inkSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                                child: _DragHandle(index: index),
                               ),
                               const SizedBox(width: 4),
                             ],
@@ -807,73 +814,105 @@ class _RecipeEditorState extends State<_RecipeEditor> {
         SurfaceGroup(
           dividerIndent: 16,
           children: [
-            for (final (index, step) in _steps.indexed)
-              Dismissible(
-                key: ValueKey(step.id),
-                direction: DismissDirection.endToStart,
-                background: Container(
-                  color: colors.error,
-                  alignment: Alignment.centerRight,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Icon(
-                    Icons.delete_outline_rounded,
-                    color: colors.onError,
-                  ),
-                ),
-                onDismissed: (_) => _removeStep(step),
-                child: Semantics(
-                  customSemanticsActions: {
-                    const CustomSemanticsAction(label: 'Schritt löschen'): () =>
-                        _removeStep(step),
-                  },
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      GroupTextField(
-                        controller: step.controller,
-                        label: 'Schritt ${index + 1}',
-                        maxLines: null,
-                        minLines: 2,
-                        onChanged: (_) => _changed(),
+            ReorderableListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              buildDefaultDragHandles: false,
+              onReorderItem: (from, to) => _move(_steps, from, to),
+              children: [
+                for (final (index, step) in _steps.indexed)
+                  Dismissible(
+                    key: ValueKey(step.id),
+                    direction: DismissDirection.endToStart,
+                    background: Container(
+                      color: colors.error,
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Icon(
+                        Icons.delete_outline_rounded,
+                        color: colors.onError,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                        child: Row(
+                    ),
+                    onDismissed: (_) => _removeStep(step),
+                    child: Semantics(
+                      customSemanticsActions: {
+                        const CustomSemanticsAction(
+                          label: 'Schritt löschen',
+                        ): () =>
+                            _removeStep(step),
+                        ..._moveActions(_steps, index),
+                      },
+                      child: Material(
+                        color: colors.surface,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (step.photo case final photo?)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    FoodLogRadius.s,
-                                  ),
-                                  child: Image.file(
-                                    widget.stores.recipes.photoFile(photo),
-                                    width: 44,
-                                    height: 44,
-                                    fit: BoxFit.cover,
-                                    cacheWidth: 132,
-                                    errorBuilder: (_, _, _) =>
-                                        const SizedBox(width: 44, height: 44),
+                            if (index > 0) const Divider(indent: 16, height: 1),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: GroupTextField(
+                                    controller: step.controller,
+                                    label: 'Schritt ${index + 1}',
+                                    maxLines: null,
+                                    minLines: 2,
+                                    onChanged: (_) => _changed(),
                                   ),
                                 ),
-                              ),
-                            TextButton.icon(
-                              onPressed: () => _editStepPhoto(step),
-                              icon: const Icon(Icons.add_a_photo_rounded),
-                              label: Text(
-                                step.photo == null
-                                    ? 'Schrittfoto'
-                                    : 'Foto ändern',
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: _DragHandle(index: index),
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                              child: Row(
+                                children: [
+                                  if (step.photo case final photo?)
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 8),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(
+                                          FoodLogRadius.s,
+                                        ),
+                                        child: Image.file(
+                                          widget.stores.recipes.photoFile(
+                                            photo,
+                                          ),
+                                          width: 44,
+                                          height: 44,
+                                          fit: BoxFit.cover,
+                                          cacheWidth: 132,
+                                          errorBuilder: (_, _, _) =>
+                                              const SizedBox(
+                                                width: 44,
+                                                height: 44,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                  TextButton.icon(
+                                    onPressed: () => _editStepPhoto(step),
+                                    icon: const Icon(Icons.add_a_photo_rounded),
+                                    label: Text(
+                                      step.photo == null
+                                          ? 'Schrittfoto'
+                                          : 'Foto ändern',
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ),
+              ],
+            ),
           ],
         ),
         Padding(
@@ -987,6 +1026,36 @@ class _ImportBanner extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ziehgriff zum Verschieben einer Zutat oder eines Schritts. Beim
+/// Berühren schließt sich die Tastatur, damit ein mehrzeiliges Feld beim
+/// Ziehen nicht im Fokus bleibt.
+class _DragHandle extends StatelessWidget {
+  const _DragHandle({required this.index});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+      child: ReorderableDragStartListener(
+        index: index,
+        child: Tooltip(
+          message: 'Verschieben',
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
+              Icons.drag_handle_rounded,
+              color: FoodLogColors.of(context).inkSecondary,
+            ),
           ),
         ),
       ),

@@ -518,7 +518,14 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
 4. „Zutaten“: je Zeile ein Feld („250 g Mehl“). Darunter Text-Buttons „Zutat hinzufügen“ und
    „Zwischenüberschrift hinzufügen“; Zwischenüberschrift als Zeile 15/800 mit Hinweis „z. B. Für den Teig“.
    Umsortieren per Ziehgriff `drag_handle_rounded` rechts, Löschen per Wischen.
-5. „Zubereitung“: mehrzeiliges Feld je Schritt, „Schritt hinzufügen“, Schrittfoto optional. 6. „Notizen“.
+5. „Zubereitung“: mehrzeiliges Feld je Schritt („Schritt 1“ …), „Schritt hinzufügen“, Schrittfoto optional.
+   Umsortieren wie bei den Zutaten per Ziehgriff `drag_handle_rounded` rechts oben neben dem Feld (44 × 44,
+   `inkSecondary`), Nummern aktualisieren sich sofort; Löschen per Wischen. Das Schrittfoto gehört zum
+   Schritt und wandert beim Verschieben mit; der gespeicherte Foto-Index ergibt sich beim Speichern aus der
+   Reihenfolge (auch nach Löschen eines Schritts). 6. „Notizen“.
+   Für Zutaten und Schritte gilt: Berühren des Ziehgriffs schließt die Tastatur (Text bleibt erhalten);
+   VoiceOver-Aktionen „Nach oben“ und „Nach unten“ (nur, wo möglich) zusätzlich zu „Löschen“ bzw.
+   „Schritt löschen“.
 
 ### 3.4a Rezept übernehmen (Scan, Foto, Screenshot, Text)
 
