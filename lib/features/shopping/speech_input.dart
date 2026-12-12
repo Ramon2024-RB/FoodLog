@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../../domain/speech_transcript.dart';
+
 /// Ob die Spracheingabe angeboten wird.
 enum SpeechAvailability {
   /// Erkennung auf dem Gerät für Deutsch ist möglich.
@@ -26,9 +28,10 @@ abstract interface class SpeechInput {
   /// Fragt beim ersten Tippen nach Mikrofon und Spracherkennung.
   Future<SpeechPermission> requestPermission();
 
-  /// Startet die Aufnahme. [onText] erhält den bisher erkannten Text,
-  /// [onEnd] wird nach [stop] (oder bei einem Fehler) genau einmal
-  /// aufgerufen; `failed` ist dann `true`, wenn die Erkennung abbrach.
+  /// Startet die Aufnahme. [onText] erhält jeweils den gesamten bisher
+  /// erkannten Text. Sprechpausen beenden die Aufnahme nicht; [onEnd] wird
+  /// erst nach [stop] (oder bei einem Fehler) genau einmal aufgerufen;
+  /// `failed` ist dann `true`, wenn die Erkennung abbrach.
   Future<void> start({
     required ValueChanged<String> onText,
     required ValueChanged<bool> onEnd,
@@ -52,6 +55,7 @@ class PlatformSpeechInput implements SpeechInput {
 
   ValueChanged<String>? _onText;
   ValueChanged<bool>? _onEnd;
+  SpeechTranscript _transcript = SpeechTranscript();
 
   @override
   Future<SpeechAvailability> availability() async {
@@ -88,14 +92,26 @@ class PlatformSpeechInput implements SpeechInput {
   }) async {
     _onText = onText;
     _onEnd = onEnd;
+    _transcript = SpeechTranscript();
     _channel.setMethodCallHandler(_handle);
     await _channel.invokeMethod<void>('start');
   }
 
   Future<void> _handle(MethodCall call) async {
     switch (call.method) {
+      // Teiltext des laufenden Abschnitts. `pause`: Die Erkennung meldet das
+      // Ende einer Äußerung; `segmentEnd`: Der Abschnitt ist fertig, die
+      // Aufnahme läuft mit einem neuen weiter.
       case 'onText':
-        _onText?.call(call.arguments as String);
+        final onText = _onText;
+        if (onText == null) return;
+        final arguments = call.arguments as Map<Object?, Object?>;
+        _transcript.add(
+          arguments['text'] as String? ?? '',
+          pause: arguments['pause'] == true,
+          segmentEnd: arguments['segmentEnd'] == true,
+        );
+        onText(_transcript.text);
       case 'onEnd':
         final onEnd = _onEnd;
         _onText = null;

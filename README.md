@@ -78,7 +78,10 @@ Der native Teil liegt in `ios/Runner/`:
 - `SpeechInputChannel.swift`: Kanal `foodlog/speech` mit `SFSpeechRecognizer`
   (de-DE, `requiresOnDeviceRecognition`). Ohne Erkennung auf dem Gerät wird
   das Mikrofon ausgeblendet. Mikrofon und Spracherkennung werden erst beim
-  ersten Tippen erfragt.
+  ersten Tippen erfragt. Sprechpausen beenden die Aufnahme nicht: Schließt
+  die Erkennung einen Abschnitt ab, startet sofort ein neuer, das Mikrofon
+  läuft weiter. Die Abschnitte setzt `lib/domain/speech_transcript.dart`
+  zusammen (auch wenn die Erkennung ihren Teiltext neu beginnt).
 
 Neue Schemaversionen müssen in `ShoppingListWriter.schemaVersion` und bei
 geänderten Tabellen auch im Swift-Code nachgezogen werden.

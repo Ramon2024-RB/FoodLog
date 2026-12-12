@@ -34,11 +34,12 @@ class ShoppingPage extends StatefulWidget {
   /// So lange bleibt ein abgehakter Artikel an seinem Platz.
   static const Duration completeDelay = Duration(seconds: 1);
 
-  /// Nach so langer Stille endet die Spracheingabe.
-  static const Duration speechSilence = Duration(seconds: 2);
+  /// Erst nach so langer Stille ohne neuen Text endet die Spracheingabe von
+  /// selbst; kürzere Sprechpausen beenden sie nicht.
+  static const Duration speechSilence = Duration(seconds: 8);
 
-  /// So lange wird zu Beginn der Spracheingabe auf das erste Wort gewartet.
-  static const Duration speechStartTimeout = Duration(seconds: 6);
+  /// Spätestens nach dieser Zeit endet die Spracheingabe.
+  static const Duration speechMaxDuration = Duration(minutes: 2);
 
   /// Höchstens so lange wird nach dem Beenden auf den letzten Text gewartet.
   static const Duration speechEndTimeout = Duration(seconds: 3);
@@ -65,8 +66,8 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
   SpeechAvailability _speech = SpeechAvailability.unavailable;
   bool _speechChecked = false;
   _Listening _listening = _Listening.off;
-  bool _heardSomething = false;
   Timer? _speechTimer;
+  Timer? _speechLimit;
 
   /// Erkannte Artikel vor dem Übernehmen; abgewählte werden nicht
   /// hinzugefügt.
@@ -121,6 +122,7 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
     }
     _speechLifecycle.dispose();
     _speechTimer?.cancel();
+    _speechLimit?.cancel();
     if (_listening != _Listening.off) unawaited(_speechInput.cancel());
     _input.dispose();
     _inputFocus.dispose();
@@ -191,7 +193,6 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
       _speech = SpeechAvailability.available;
       _spoken = [];
       _unselected.clear();
-      _heardSomething = false;
       _listening = _Listening.recording;
     });
     _input.clear();
@@ -205,6 +206,8 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
       return;
     }
     _restartSpeechTimer();
+    _speechLimit?.cancel();
+    _speechLimit = Timer(ShoppingPage.speechMaxDuration, _stopListening);
   }
 
   static const String _speechFailedText =
@@ -213,26 +216,22 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
 
   void _restartSpeechTimer() {
     _speechTimer?.cancel();
-    _speechTimer = Timer(
-      _heardSomething
-          ? ShoppingPage.speechSilence
-          : ShoppingPage.speechStartTimeout,
-      _stopListening,
-    );
+    _speechTimer = Timer(ShoppingPage.speechSilence, _stopListening);
   }
 
   void _onSpeechText(String text) {
     if (!mounted || _listening == _Listening.off) return;
+    if (text == _input.text) return;
     _input.text = text;
     // Nach dem Beenden kommt noch der endgültige Text, ohne neue Wartezeit.
     if (_listening == _Listening.finishing) return;
-    _heardSomething = text.trim().isNotEmpty;
     _restartSpeechTimer();
   }
 
   Future<void> _stopListening() async {
     if (!mounted || _listening != _Listening.recording) return;
     setState(() => _listening = _Listening.finishing);
+    _speechLimit?.cancel();
     // Bleibt die letzte Rückmeldung aus, wird mit dem bisherigen Text
     // weitergemacht.
     _speechTimer?.cancel();
@@ -252,6 +251,7 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
   void _onSpeechEnd(bool failed) {
     if (!mounted || _listening == _Listening.off) return;
     _speechTimer?.cancel();
+    _speechLimit?.cancel();
     final entries = ShoppingInput.parseSpoken(_input.text);
     _input.clear();
     setState(() {
@@ -268,6 +268,7 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
   void _cancelListening() {
     if (_listening == _Listening.off) return;
     _speechTimer?.cancel();
+    _speechLimit?.cancel();
     unawaited(_speechInput.cancel());
     _input.clear();
     setState(() => _listening = _Listening.off);
@@ -554,6 +555,8 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
             ? null
             : _onMicrophone,
       ),
+      if (_listening == _Listening.recording)
+        _ListeningHint(onDone: _stopListening),
       if (open.isEmpty && _missingStaples.isEmpty && done.isEmpty)
         EmptyState(
           icon: Icons.shopping_cart_rounded,
@@ -766,6 +769,35 @@ class _InputCard extends StatelessWidget {
               },
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Hinweis unter dem Eingabefeld, solange zugehört wird: Pausen beenden die
+/// Aufnahme nicht, „Fertig“ beendet sie.
+class _ListeningHint extends StatelessWidget {
+  const _ListeningHint({required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FoodLogColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(36, 4, 16, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Sprich einfach weiter – tippe auf Fertig, wenn du alles hast.',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: colors.inkSecondary),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(onPressed: onDone, child: const Text('Fertig')),
         ],
       ),
     );

@@ -513,7 +513,9 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
   entfernen“ → Sheet „In den Vorrat übernehmen“ (frische Abteilungen fragen nach dem Datum) / „Nur entfernen“.
 - **Mikrofon:** `mic_none_rounded` (Label „Spracheingabe“), nur sichtbar, wenn Spracherkennung **auf dem Gerät**
   für Deutsch verfügbar ist, sonst ausgeblendet (nicht ausgegraut). Aufnahme: `mic_rounded` weiß auf
-  Kreis `error`, Platzhalter „Ich höre zu …“, Live-Text im Feld. Ende per Tippen oder nach 2 s Stille.
+  Kreis `error`, Platzhalter „Ich höre zu …“, Live-Text im Feld. Darunter `bodySmall` `inkSecondary` „Sprich
+  einfach weiter – tippe auf Fertig, wenn du alles hast.“ mit Text-Button „Fertig“. Sprechpausen beenden die
+  Aufnahme nicht; Ende per „Fertig“, Tippen aufs Mikrofon, nach 8 s ohne neuen Text oder nach 2 min.
   „Milch, Eier und Butter“ wird getrennt und als Chips über dem Feld gezeigt (Tippen entfernt), Button
   „Hinzufügen“ übernimmt alle.
 - **Siri-Kurzbefehl** „Zur FoodLog-Einkaufsliste hinzufügen“: Rückfrage „Was soll auf die Einkaufsliste?“, Bestätigung

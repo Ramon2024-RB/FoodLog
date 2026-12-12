@@ -103,19 +103,109 @@ void main() {
     expect(await _storedNames(tester), ['Eier', 'Milch']);
   });
 
-  testWidgets('Aufnahme endet nach kurzer Stille', (tester) async {
+  testWidgets('Sprechpausen beenden die Aufnahme nicht, erst lange Stille', (
+    tester,
+  ) async {
     harness = AppHarness.create();
     harness.speech.state = SpeechAvailability.available;
     await _openShopping(tester, harness);
 
     await tester.tap(find.byTooltip('Spracheingabe'));
     await tester.pump();
+    expect(
+      find.text(
+        'Sprich einfach weiter – tippe auf Fertig, wenn du alles hast.',
+      ),
+      findsOneWidget,
+    );
     harness.speech.hear('Butter');
-    await tester.pump(ShoppingPage.speechSilence);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 4));
+    expect(harness.speech.recording, isTrue);
+    expect(find.byType(FilterChip), findsNothing);
+
+    // Neuer Text nach der Pause verlängert die Wartezeit.
+    harness.speech.hear('Butter, Käse');
+    await tester.pump(const Duration(seconds: 7));
+    expect(harness.speech.recording, isTrue);
+    // Gleicher Text zählt nicht als neu.
+    harness.speech.hear('Butter, Käse');
+    await tester.pump(const Duration(seconds: 1));
     await AppHarness.settle(tester);
 
     expect(harness.speech.recording, isFalse);
     expect(find.widgetWithText(FilterChip, 'Butter'), findsOneWidget);
+    expect(find.widgetWithText(FilterChip, 'Käse'), findsOneWidget);
+    expect(await _storedNames(tester), isEmpty);
+  });
+
+  testWidgets('Ohne Wort endet die Aufnahme nach der Wartezeit', (
+    tester,
+  ) async {
+    harness = AppHarness.create();
+    harness.speech.state = SpeechAvailability.available;
+    await _openShopping(tester, harness);
+
+    await tester.tap(find.byTooltip('Spracheingabe'));
+    await tester.pump(ShoppingPage.speechSilence - const Duration(seconds: 1));
+    expect(harness.speech.recording, isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    await AppHarness.settle(tester);
+
+    expect(harness.speech.recording, isFalse);
+    expect(
+      find.text('Nichts verstanden. Bitte versuche es noch einmal.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Aufnahme endet spätestens nach der Höchstdauer', (tester) async {
+    harness = AppHarness.create();
+    harness.speech.state = SpeechAvailability.available;
+    await _openShopping(tester, harness);
+
+    await tester.tap(find.byTooltip('Spracheingabe'));
+    await tester.pump();
+    var text = 'Milch';
+    var elapsed = Duration.zero;
+    while (elapsed < ShoppingPage.speechMaxDuration) {
+      harness.speech.hear(text);
+      text = '$text, Brot';
+      await tester.pump(const Duration(seconds: 5));
+      elapsed += const Duration(seconds: 5);
+      if (elapsed < ShoppingPage.speechMaxDuration) {
+        expect(harness.speech.recording, isTrue);
+      }
+    }
+    await AppHarness.settle(tester);
+
+    expect(harness.speech.recording, isFalse);
+    expect(find.byType(FilterChip), findsWidgets);
+    expect(await _storedNames(tester), isEmpty);
+  });
+
+  testWidgets('„Fertig“ beendet die Aufnahme, übernommen wird erst per '
+      'Tippen', (tester) async {
+    harness = AppHarness.create();
+    harness.speech.state = SpeechAvailability.available;
+    await _openShopping(tester, harness);
+
+    await tester.tap(find.byTooltip('Spracheingabe'));
+    await tester.pump();
+    harness.speech.hear('Milch, Eier, Tomaten');
+    await tester.pump();
+    harness.speech.finalText = 'Milch, Eier, Tomaten, Brot';
+    await tester.tap(find.widgetWithText(TextButton, 'Fertig'));
+    await AppHarness.settle(tester);
+
+    expect(harness.speech.recording, isFalse);
+    expect(find.text('Fertig'), findsNothing);
+    expect(find.byType(FilterChip), findsNWidgets(4));
+    expect(await _storedNames(tester), isEmpty);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Hinzufügen (4)'));
+    await AppHarness.settle(tester);
+    expect(await _storedNames(tester), ['Brot', 'Eier', 'Milch', 'Tomaten']);
   });
 
   testWidgets('Abgelehnte Erlaubnis führt in die Einstellungen', (
