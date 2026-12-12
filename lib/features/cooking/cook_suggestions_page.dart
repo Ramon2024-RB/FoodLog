@@ -150,7 +150,7 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage>
 }
 
 /// Gruppe mit Kochvorschlägen; fehlt etwas, folgt der Zeile ein
-/// Tonal-Button „Fehlendes auf die Einkaufsliste“.
+/// Tonal-Button „Fehlendes einkaufen“.
 class SuggestionGroup extends StatelessWidget {
   const SuggestionGroup({
     super.key,
@@ -196,7 +196,10 @@ class SuggestionGroup extends StatelessWidget {
                     onPressed: () =>
                         addMissingToShopping(context, stores, match),
                     icon: const Icon(Icons.add_shopping_cart_rounded),
-                    label: const Text('Fehlendes auf die Einkaufsliste'),
+                    label: const Text(
+                      'Fehlendes einkaufen',
+                      semanticsLabel: 'Fehlendes auf die Einkaufsliste setzen',
+                    ),
                   ),
                 ),
             ],

@@ -155,9 +155,13 @@ void main() {
       tester.getTopLeft(find.text('Gemüsepfanne')).dy,
       lessThan(tester.getTopLeft(find.text('Kürbissuppe')).dy),
     );
-    expect(find.text('Fehlendes auf die Einkaufsliste'), findsNWidgets(3));
+    expect(find.text('Fehlendes einkaufen'), findsNWidgets(3));
+    expect(
+      find.bySemanticsLabel('Fehlendes auf die Einkaufsliste setzen'),
+      findsNWidgets(3),
+    );
 
-    await tester.tap(find.text('Fehlendes auf die Einkaufsliste').last);
+    await tester.tap(find.text('Fehlendes einkaufen').last);
     await AppHarness.settle(tester);
     expect(find.text('Hinzufügen (4)'), findsOneWidget);
     await tester.tap(find.text('Hinzufügen (4)'));
@@ -269,5 +273,48 @@ void main() {
     await tester.tap(missing);
     await AppHarness.settle(tester);
     expect(find.text('Hinzufügen (1)'), findsOneWidget);
+  });
+
+  testWidgets('Rezeptdetail: Namen stehen bündig, Mengen brechen nicht um', (
+    tester,
+  ) async {
+    harness = AppHarness.create();
+    await tester.runAsync(
+      () => _seed(
+        harness,
+        recipes: [
+          recipe(
+            [
+              '200 g Nudeln',
+              '1 Prise Salz',
+              '2 Packungen Mozzarella',
+              '1 Zwiebel',
+            ],
+            id: 'a',
+            title: 'Auflauf',
+          ),
+        ],
+        pantry: _pantry,
+      ),
+    );
+    await harness.pump(tester);
+    await _openRecipesTab(tester);
+    await tester.tap(find.text('Auflauf'));
+    await AppHarness.settle(tester);
+
+    // Mit Status (Nudeln), ohne Status (Salz) und mit langer Menge: Alle
+    // Namen beginnen in derselben Spalte.
+    final left = tester.getTopLeft(find.text('Nudeln')).dx;
+    for (final name in ['Salz', 'Mozzarella', 'Zwiebel']) {
+      expect(tester.getTopLeft(find.text(name)).dx, left, reason: name);
+    }
+    // Die längste Menge steht in einer Zeile.
+    final amount = find.text('2 Packungen');
+    expect(amount, findsOneWidget);
+    expect(
+      tester.getSize(amount).height,
+      lessThan(tester.getSize(find.text('200 g')).height * 1.5),
+    );
+    expect(tester.getTopRight(amount).dx, lessThanOrEqualTo(left));
   });
 }

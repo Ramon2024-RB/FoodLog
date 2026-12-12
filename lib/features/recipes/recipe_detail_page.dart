@@ -374,6 +374,27 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
       ];
     }
     final base = _baseYield(recipe);
+    // Breite der längsten Menge, damit alle Namen bündig in einer Spalte
+    // stehen und keine Menge umbricht.
+    final amountStyle = Theme.of(context).textTheme.titleMedium;
+    final scaler = MediaQuery.textScalerOf(context);
+    var amountWidth = 0.0;
+    for (final group in groups) {
+      for (final line in group.lines) {
+        final (amount, _) = splitIngredient(
+          Quantities.scaleIngredient(line, base, servings),
+        );
+        if (amount.isEmpty) continue;
+        final painter = TextPainter(
+          text: TextSpan(text: amount, style: amountStyle),
+          textScaler: scaler,
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+        )..layout();
+        if (painter.width > amountWidth) amountWidth = painter.width;
+        painter.dispose();
+      }
+    }
     var index = 0;
     // Link-Zeilen am Ende der letzten Zutatengruppe: „Fehlendes“ nur, wenn
     // etwas fehlt; „Alle Zutaten“ immer.
@@ -398,6 +419,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
             for (final line in group.lines)
               _IngredientRow(
                 text: Quantities.scaleIngredient(line, base, servings),
+                amountWidth: amountWidth,
                 state: index < match.ingredients.length
                     ? match.ingredients[index++].state
                     : null,
@@ -436,10 +458,18 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
 
 /// Zutatenzeile: Menge in fester Spalte, Name und Vorratsstatus.
 class _IngredientRow extends StatelessWidget {
-  const _IngredientRow({required this.text, required this.state});
+  const _IngredientRow({
+    required this.text,
+    required this.state,
+    required this.amountWidth,
+  });
 
   final String text;
   final IngredientState? state;
+
+  /// Breite der längsten Menge im Rezept; die Mengenspalte ist mindestens
+  /// 30 % und höchstens 50 % breit.
+  final double amountWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -499,8 +529,19 @@ class _IngredientRow extends StatelessWidget {
                             textBaseline: TextBaseline.alphabetic,
                             children: [
                               SizedBox(
-                                width: constraints.maxWidth * 0.3,
-                                child: amountText,
+                                width: (amountWidth + 1).clamp(
+                                  constraints.maxWidth * 0.3,
+                                  constraints.maxWidth * 0.5,
+                                ),
+                                // Die Menge bricht nie um; nur extrem lange
+                                // Mengen werden gekürzt.
+                                child: Text(
+                                  amount,
+                                  style: theme.textTheme.titleMedium,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(child: nameText),
@@ -508,13 +549,18 @@ class _IngredientRow extends StatelessWidget {
                           ),
                         ),
                 ),
-                if (status != null) ...[
-                  const SizedBox(width: 8),
-                  Tooltip(
-                    message: status.$3,
-                    child: Icon(status.$1, size: 22, color: status.$2),
-                  ),
-                ],
+                // Der Platz für den Status bleibt auch ohne Symbol frei,
+                // damit die Namensspalte in jeder Zeile gleich beginnt.
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 22,
+                  child: status == null
+                      ? null
+                      : Tooltip(
+                          message: status.$3,
+                          child: Icon(status.$1, size: 22, color: status.$2),
+                        ),
+                ),
               ],
             ),
           ),

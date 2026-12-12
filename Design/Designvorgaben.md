@@ -397,8 +397,8 @@ fehlen. Drei Abschnitte, je sortiert nach Anzahl fehlender Zutaten, dann Titel:
 | „Fast alles da“ | 1–2 fehlende Zutaten (`almostLimit`) | „Fehlt: Sahne, Lauch“ (`inkSecondary`) | immer offen |
 | „Dafür fehlt mehr (n)“ | mehr als 2 fehlende Zutaten | „4 Zutaten fehlen“ (`inkSecondary`) | ganz unten; eingeklappt, solange es Treffer in den beiden oberen Abschnitten gibt, sonst offen. Rechts im Abschnittstitel `expand_more_rounded`/`expand_less_rounded` (Tooltip „Aufklappen“/„Einklappen“) wie „Erledigt (n)“ im Einkauf |
 
-Jede Zeile mit fehlenden Zutaten hat darunter den Tonal-Button „Fehlendes auf die Einkaufsliste“ (Vorschau mit
-Haken). Leer: ohne Vorrat `EmptyState` `kitchen_rounded` „Noch kein Vorrat“ – „Erfasse deinen Vorrat, dann siehst
+Jede Zeile mit fehlenden Zutaten hat darunter den Tonal-Button „Fehlendes einkaufen“ (`add_shopping_cart_rounded`,
+einzeilig; VoiceOver „Fehlendes auf die Einkaufsliste setzen“) → Vorschau mit Haken. Leer: ohne Vorrat `EmptyState` `kitchen_rounded` „Noch kein Vorrat“ – „Erfasse deinen Vorrat, dann siehst
 du hier, was du kochen kannst.“ mit Primär-Button „Zum Vorrat“ (schließt die Unterseite, wechselt zum Tab Vorrat);
 mit Vorrat, aber ohne abgleichbares Rezept `soup_kitchen_rounded` „Gerade passt kein Rezept“ – „Lege Rezepte mit
 Zutaten an oder prüfe Mengen und Daten in deinem Vorrat.“
@@ -482,7 +482,9 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
   zwei Kreise 36 `primarySoft` mit `remove_rounded`/`add_rounded` (Tap 44). Bei Abweichung Fußzeile
   „Mengen umgerechnet“ + Text-Button „Zurücksetzen“.
 - **Zutaten:** je Zwischenüberschrift ein `GroupSectionTitle` (ohne: „Zutaten“) und eine Gruppe. Zeile: Menge
-  in fester Spalte (30 %, `titleMedium`), Name `bodyLarge`, rechts Vorratsstatus: `check_circle_rounded`
+  in fester Spalte (`titleMedium`, so breit wie die längste Menge des Rezepts, mindestens 30 %, höchstens 50 %;
+  die Menge bricht nie um, nur darüber hinaus „…“), Name `bodyLarge` – alle Namen bündig, der Platz des
+  Statussymbols bleibt auch ohne Symbol frei, rechts Vorratsstatus: `check_circle_rounded`
   `herb` „vorrätig“, `error_outline_rounded` `warning` „zu wenig“, `radio_button_unchecked_rounded`
   `inkSecondary` „fehlt“, `help_outline_rounded` `inkSecondary` „bitte prüfen“ (Text als Semantics).
   Die letzte Zutatengruppe schließt mit Link-Zeilen untereinander ab (kein zusätzlicher Button, keine Auswahl):
