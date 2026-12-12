@@ -136,7 +136,7 @@ Future<String?> askFreeText(BuildContext context) => textInputDialog(
   suggestions: const ['Reste', 'Auswärts', 'Bestellt'],
 );
 
-/// Editor-Sheet „Rezept wählen“: Suche, Rezept antippen, Portionen wählen,
+/// Editor-Sheet „Rezept wählen“: Suche, Rezept antippen, Menge wählen,
 /// speichern. Liefert `true`, wenn geplant wurde.
 Future<bool> showRecipePicker(
   BuildContext context, {
@@ -246,7 +246,7 @@ class _RecipePickerSheetState extends State<_RecipePickerSheet> {
           ),
         ),
         if (selected != null) ...[
-          const GroupSectionTitle(title: 'Portionen'),
+          const GroupSectionTitle(title: 'Menge'),
           SurfaceGroup(
             children: [
               ServingsStepper(
@@ -288,7 +288,7 @@ class _RecipePickerSheetState extends State<_RecipePickerSheet> {
   }
 }
 
-/// Stepper „Ergibt“/„Portionen“ mit runden Knöpfen; für VoiceOver
+/// Stepper „Ergibt“/„Menge“ mit runden Knöpfen; für VoiceOver
 /// einstellbar („Erhöhen“/„Verringern“).
 class ServingsStepper extends StatelessWidget {
   const ServingsStepper({
@@ -296,7 +296,7 @@ class ServingsStepper extends StatelessWidget {
     required this.value,
     required this.unit,
     required this.onChanged,
-    this.label = 'Portionen',
+    this.label = 'Menge',
     this.max = 99,
   });
 

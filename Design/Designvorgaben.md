@@ -407,10 +407,13 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
   - Rezept: Mini-Bild 44, Tageszeit klein über Titel, rechts „4 Port.“ bzw. in der Einheit des Rezepts
     („2 Bleche“, „1 Brot“, „12 Stück“; auch Hero-Karte und VoiceOver). Tippen → Rezeptdetail.
   - Freitext kursiv ohne Bild; gekocht: `check_circle_rounded` `herb`, Titel `inkSecondary`.
-- Aktionen (langes Drücken): „Rezept öffnen“, „Gekocht“, „Portionen ändern“, „Verschieben …“, „Löschen“
+- Aktionen (langes Drücken): „Rezept öffnen“, „Gekocht“, „Menge ändern“ (Dialog „Menge ändern“, Stepper „Menge“), „Verschieben …“, „Löschen“
   (rot). Wischen löscht mit Rückgängig.
-- **Rezept wählen** (Editor-Sheet): Suchfeld (ohne Autofokus), Rezeptzeilen; nach Auswahl Zeile „Portionen“ mit
+- **Rezept wählen** (Editor-Sheet): Suchfeld (ohne Autofokus), Rezeptzeilen; nach Auswahl Abschnitt „Menge“ mit
   Stepper (Start = „Ergibt“), rechts „Speichern“. **Freitext** (Dialog): Feld, Chips „Reste“, „Auswärts“, „Bestellt“.
+- Überschriften und Aktionen über einem einheitenabhängigen Wert heißen **„Menge“** bzw. **„Menge ändern“**
+  (passt zu „4 Portionen“ wie zu „2 Bleche“; auch in VoiceOver). Die Einheit „Portionen“ und die Kurzform
+  „Port.“ bleiben.
 - **Verschieben** (Sheet): Tage dieser und der nächsten Woche als Liste, je Tag Chips „Mittag“/„Abend“.
   Ziel belegt → Dialog „Platz ist schon belegt“ mit „Tauschen“, „Ersetzen“ (rot), „Abbrechen“.
 - **Zutaten der Woche:** am Seitenende Primär-Button „Zutaten der Woche auf die Einkaufsliste“ (deaktiviert

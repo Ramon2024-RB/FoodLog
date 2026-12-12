@@ -128,7 +128,7 @@ Future<void> movePlanEntry(
   }
 }
 
-/// „Portionen ändern“ für einen Rezept-Eintrag.
+/// „Menge ändern“ für einen Rezept-Eintrag (z. B. Portionen oder Bleche).
 Future<void> changePlanServings(
   BuildContext context,
   Stores stores,
@@ -143,7 +143,7 @@ Future<void> changePlanServings(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
-        title: const Text('Portionen ändern'),
+        title: const Text('Menge ändern'),
         contentPadding: const EdgeInsets.fromLTRB(8, 16, 8, 0),
         content: ServingsStepper(
           value: value,
@@ -207,7 +207,7 @@ Future<void> showPlanEntryActions(
       if (hasRecipe)
         const SheetOption(
           value: _EntryAction.servings,
-          label: 'Portionen ändern',
+          label: 'Menge ändern',
           icon: Icons.people_rounded,
         ),
       const SheetOption(
