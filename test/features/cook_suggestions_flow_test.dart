@@ -235,7 +235,7 @@ void main() {
     );
     expect(inSheet('400 g'), findsOneWidget);
     expect(inSheet('4 Stück'), findsOneWidget);
-    expect(find.text('Steht schon drauf – Menge wird erhöht'), findsOneWidget);
+    expect(find.text('Steht drauf – wird erhöht'), findsOneWidget);
     expect(find.text('Nach Geschmack'), findsOneWidget);
     // Salz ist vorab abgewählt.
     expect(find.text('Hinzufügen (2)'), findsOneWidget);

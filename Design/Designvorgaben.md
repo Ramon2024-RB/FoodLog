@@ -493,7 +493,7 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
   - **Alle Zutaten:** Titel „Alle Zutaten“, darüber Fußzeile „Für 4 Portionen“ (eingestellte Menge, Umrechnung
     wie in der Zutatenliste), alle Zutaten unabhängig vom Vorrat, gleiche Zutaten zusammengefasst, Wasser entfällt.
     Prise/„nach Geschmack“ vorab abgewählt mit Untertitel „Nach Geschmack“. Steht ein Artikel schon offen auf der
-    Liste, Untertitel „Steht schon drauf – Menge wird erhöht“: Die Menge wird **addiert** (`addAll`, Einheiten in
+    Liste, Untertitel „Steht drauf – wird erhöht“: Die Menge wird **addiert** (`addAll`, Einheiten in
     der Grundeinheit umgerechnet), kein doppelter Eintrag.
 - **Zubereitung:** nummerierte Schritte in einer Gruppe, Nummer im Kreis 28 `primarySoft`/`onPrimarySoft`
   (800), Text `bodyLarge`, Schrittfoto Radius 14 darunter.

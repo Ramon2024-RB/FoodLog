@@ -43,9 +43,7 @@ class RecipeShoppingLine {
   String? get subtitle {
     if (negligible) return 'Nach Geschmack';
     if (!onList) return null;
-    return quantity > 0
-        ? 'Steht schon drauf – Menge wird erhöht'
-        : 'Steht schon drauf';
+    return quantity > 0 ? 'Steht drauf – wird erhöht' : 'Steht schon drauf';
   }
 
   ShoppingNeed toNeed() => ShoppingNeed(

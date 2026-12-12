@@ -82,7 +82,7 @@ void main() {
       ],
     );
     final byName = {for (final line in lines) line.name: line};
-    expect(byName['Mehl']!.subtitle, 'Steht schon drauf – Menge wird erhöht');
+    expect(byName['Mehl']!.subtitle, 'Steht drauf – wird erhöht');
     expect(byName['Mehl']!.preselected, isTrue);
     expect(byName['Zucker']!.subtitle, isNull);
     expect(byName['Petersilie']!.subtitle, 'Steht schon drauf');
