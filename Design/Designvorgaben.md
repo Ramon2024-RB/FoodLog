@@ -582,6 +582,25 @@ Texterkennung und Zuordnung laufen ausschließlich auf dem Gerät. Kein Import �
   für VoiceOver ein Element). Nur sichtbar, wenn etwas umzurechnen ist (britische Rezepte in g/ml: nur der
   Sprachhinweis). Umschalten tauscht Zutaten, Schritte und Notizen zwischen umgerechnet und Original, solange
   nicht gespeichert ist; bereits bearbeitete Zeilen bleiben, wie sie sind.
+- **Ins Deutsche übersetzen** (nur englischer Entwurf, ab iOS 18 und nur, wenn die Übersetzung auf dem Gerät
+  verfügbar ist – auch mit noch zu ladendem Sprachpaket; sonst ausgeblendet): Aktion unter „Mengen umrechnen“
+  im Hinweis, `translate_rounded` 22 + „Ins Deutsche übersetzen“ (`bodyLarge` 600 `onPrimarySoft`, min. 44 pt,
+  ganze Zeile tippbar, für VoiceOver ein Button). Tippen → Dialog „Wird übersetzt …“ (Spinner, nicht
+  wegtippbar) mit „Abbrechen“. Übersetzt wird mit Apples Translation-Framework ausschließlich auf dem Gerät
+  (`RecipeTranslator`, Kanal `foodlog/translation`); fehlt das Sprachpaket, zeigt das System beim ersten Mal
+  selbst den Dialog zum Laden. Übersetzt werden Titel, Zwischenüberschriften, Schritte, Notizen, „Nicht
+  zugeordnet“ und bei Zutaten nur der Name: Menge und Einheit werden vorher abgetrennt und bleiben
+  unverändert („250 g all-purpose flour“ → „250 g Weizenmehl“), tbsp/tsp heißen danach EL/TL
+  (`RecipeTranslation.splitIngredient`). Beide Fassungen (umgerechnet und Original) werden übersetzt, damit
+  „Mengen umrechnen“ weiter funktioniert. Danach zeigt der Hinweis statt „Englisches Rezept erkannt.“ den Text
+  „Ins Deutsche übersetzt – bitte prüfen.“ und die Aktion `undo_rounded` „Original anzeigen“ (zurück zur
+  englischen Fassung, solange nicht gespeichert ist; erneutes Übersetzen nutzt das vorhandene Ergebnis).
+  **Bearbeitete Zeilen** werden nicht übersetzt und nicht überschrieben, ohne Rückfrage. Entscheidung: gleiche
+  Regel wie beim Schalter „Mengen umrechnen“; eine eigene Eingabe ist wertvoller als die Übersetzung, eine
+  Rückfrage je Zeile wäre lästig, und der Hinweis fordert ohnehin zum Prüfen auf. Fehler: Abbrechen oder
+  abgelehnter Download → keine Meldung, alles bleibt; nicht unterstützt → SnackBar „Die Übersetzung ist auf
+  diesem Gerät nicht verfügbar.“, Aktion verschwindet; sonst „Das Rezept konnte nicht übersetzt werden.
+  Bitte versuche es noch einmal.“
 - **Nicht zugeordnet** (nur mit unsicheren Zeilen, zwischen Zubereitung und Notizen): Abschnittstitel mit
   Text-Button „2 Zeilen“ und `expand_less_rounded`/`expand_more_rounded` zum Ein- und Ausklappen (anfangs
   offen). Je Zeile eine `GroupRow` (`bodyLarge`, rechts `more_horiz_rounded`); Tippen → Sheet „Zeile

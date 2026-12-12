@@ -30,7 +30,11 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
   Englischsprachige Rezepte (z. B. US- oder britische Kochbücher) werden
   erkannt; Mengen wie cups, oz, lb oder sticks rechnet FoodLog in g und ml um,
   °F und Gasstufen in °C (in der Prüfansicht abschaltbar). Deutsche Rezepte
-  bleiben unverändert.
+  bleiben unverändert. Ab iOS 18 lässt sich ein englisches Rezept in der
+  Prüfansicht ins Deutsche übersetzen (Apples Translation-Framework, nur auf
+  dem Gerät; Mengen bleiben, übersetzt werden Titel, Zutatennamen,
+  Zwischenüberschriften, Schritte, Notizen und nicht zugeordnete Zeilen;
+  „Original anzeigen“ führt zurück).
 - **Kochmodus** im Vollbild: ein Schritt pro Seite, Bildschirm bleibt an,
   Zutaten in der gewählten Menge, Timer aus Zeitangaben im Text (mehrere
   parallel, mit lokaler Mitteilung bei Ablauf), am Ende „Fertig gekocht“ mit
@@ -158,6 +162,17 @@ geänderten Tabellen auch im Swift-Code nachgezogen werden.
     Schalter „Mengen umrechnen“ zeigt die Original-Mengen und wieder zurück;
     beim britischen Rezept kein Schalter. Ein deutsches Rezept zeigt keinen
     der neuen Hinweise.
+11. Englisches Rezept übernehmen (iPhone mit iOS 18 oder neuer), „Ins
+    Deutsche übersetzen“ tippen. Beim ersten Mal ohne geladenes Sprachpaket:
+    Systemdialog zum Laden (Englisch–Deutsch) erscheint; ablehnen ändert nichts
+    und zeigt keine Meldung, erneut tippen und laden. Erwartet: „Wird übersetzt
+    …“ (Abbrechen möglich), danach Hinweis „Ins Deutsche übersetzt – bitte
+    prüfen.“, Titel, Zutatennamen, Schritte, Notizen und „Nicht zugeordnet“ auf
+    Deutsch, Mengen unverändert („180 g all-purpose flour“ → „180 g
+    Weizenmehl“, „2 tbsp“ → „2 EL“). „Mengen umrechnen“ funktioniert weiter,
+    „Original anzeigen“ zeigt wieder Englisch; vorher bearbeitete Zeilen
+    bleiben, wie sie sind. Danach im Flugmodus wiederholen: Übersetzung
+    funktioniert offline. Unter iOS 17 erscheint der Button nicht.
 
 ## Projektstruktur
 

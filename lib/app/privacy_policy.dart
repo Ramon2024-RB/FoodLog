@@ -46,6 +46,11 @@ abstract final class PrivacyPolicy {
           'danach gelöscht. Gespeichert wird nur '
           'das Rezept, das du nach der Prüfung sicherst, und ein Bild nur, '
           'wenn du es ausdrücklich als Rezeptfoto wählst.',
+      'Englische Rezepte kannst du vor dem Speichern ins Deutsche '
+          'übersetzen lassen. Die Übersetzung erfolgt mit der '
+          'Übersetzungsfunktion von iOS ausschließlich auf deinem Gerät, der '
+          'Rezepttext wird nicht übertragen; fehlt das Sprachpaket, bietet '
+          'das System an, es von Apple zu laden.',
     ]),
     PrivacySection('Mikrofon und Spracherkennung', [
       'Die Spracheingabe in der Einkaufsliste nutzt das Mikrofon nur, '

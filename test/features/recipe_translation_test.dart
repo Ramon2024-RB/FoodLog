@@ -134,11 +134,7 @@ void main() {
       expect(find.text(_translate), findsOneWidget);
       expect(
         tester.getSemantics(find.text(_translate)),
-        isSemantics(
-          label: _translate,
-          isButton: true,
-          hasTapAction: true,
-        ),
+        isSemantics(label: _translate, isButton: true, hasTapAction: true),
       );
       expect(harness.translator.requests, isEmpty);
     });

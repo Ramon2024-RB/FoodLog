@@ -18,6 +18,8 @@ Wenn du einem Rezept ein Foto hinzufügst, greift FoodLog nur in diesem Moment a
 
 Möchtest du ein Rezept aus Fotos oder Screenshots übernehmen oder Rezeptseiten aus einem Kochbuch mit der Kamera scannen, erkennt FoodLog den Text darauf ausschließlich auf deinem Gerät; Bilder, Scans und Text werden nicht übertragen. Die Kamera nutzt FoodLog dafür nur, solange du selbst scannst. Bilder und gescannte Seiten werden nur dafür kurz zwischengespeichert und danach gelöscht. Gespeichert wird nur das Rezept, das du nach der Prüfung sicherst, und ein Bild nur, wenn du es ausdrücklich als Rezeptfoto wählst.
 
+Englische Rezepte kannst du vor dem Speichern ins Deutsche übersetzen lassen. Die Übersetzung erfolgt mit der Übersetzungsfunktion von iOS ausschließlich auf deinem Gerät, der Rezepttext wird nicht übertragen; fehlt das Sprachpaket, bietet das System an, es von Apple zu laden.
+
 ## Mikrofon und Spracherkennung
 
 Die Spracheingabe in der Einkaufsliste nutzt das Mikrofon nur, solange du sie selbst startest. Die Sprache wird ausschließlich auf deinem Gerät in Text umgewandelt und nicht übertragen. Ist eine Erkennung auf dem Gerät nicht möglich, bietet FoodLog die Spracheingabe nicht an. Aufnahmen werden nicht gespeichert.

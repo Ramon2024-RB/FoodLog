@@ -21,8 +21,12 @@ Die folgenden Neuerungen sind für die Zeit nach dem Release vorgesehen.
   Englische Kochbücher und Rezepttexte werden erkannt (Sprache, Überschriften, „Serves“/„Makes“,
   Zeiten, Mengen mit cups, tbsp, oz, lb, sticks, Brüchen und Bereichen). Mengen werden
   standardmäßig in g/ml umgerechnet (abschaltbar in der Prüfansicht), Temperaturen von °F und
-  Gasstufe in °C, Formgrößen in Zoll erhalten Zentimeter. Zutatennamen und Schritte bleiben
-  vorerst englisch.
+  Gasstufe in °C, Formgrößen in Zoll erhalten Zentimeter.
+- **Englische Rezepte ins Deutsche übersetzen** (Schritt 4)
+  In der Prüfansicht „Ins Deutsche übersetzen“ (ab iOS 18, Apples Translation-Framework
+  ausschließlich auf dem Gerät; das Sprachpaket lädt bei Bedarf das System). Übersetzt werden
+  Titel, Zutatennamen, Zwischenüberschriften, Schritte, Notizen und nicht zugeordnete Zeilen;
+  Mengen bleiben unverändert, tbsp/tsp heißen EL/TL. „Original anzeigen“ führt zurück.
 
 ## Update 1.1
 
