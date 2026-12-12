@@ -57,7 +57,13 @@ class _IngredientDraft {
 
   final String id = _newId();
   final TextEditingController controller;
+  final FocusNode focusNode = FocusNode();
   final bool isHeading;
+
+  void dispose() {
+    controller.dispose();
+    focusNode.dispose();
+  }
 
   IngredientEntry? get entry {
     final text = controller.text.trim();
@@ -104,6 +110,8 @@ class _RecipeEditorState extends State<_RecipeEditor> {
   late final TextEditingController _minutes;
   late final TextEditingController _yieldCount;
   late final TextEditingController _notes;
+  final FocusNode _minutesFocus = FocusNode();
+  final FocusNode _yieldFocus = FocusNode();
   late YieldUnit _yieldUnit;
   late List<String> _folderIds;
   late final List<_IngredientDraft> _ingredients;
@@ -157,8 +165,10 @@ class _RecipeEditorState extends State<_RecipeEditor> {
     _minutes.dispose();
     _yieldCount.dispose();
     _notes.dispose();
+    _minutesFocus.dispose();
+    _yieldFocus.dispose();
     for (final item in _ingredients) {
-      item.controller.dispose();
+      item.dispose();
     }
     for (final step in _steps) {
       step.controller.dispose();
@@ -304,7 +314,7 @@ class _RecipeEditorState extends State<_RecipeEditor> {
 
   void _removeIngredient(_IngredientDraft item) {
     setState(() => _ingredients.remove(item));
-    item.controller.dispose();
+    item.dispose();
   }
 
   void _removeStep(_StepDraft step) {
@@ -397,7 +407,10 @@ class _RecipeEditorState extends State<_RecipeEditor> {
               controller: _title,
               label: 'Titel',
               hint: 'z. B. Gemüsecurry',
+              // Nur beim neuen Rezept sofort tippen; beim Bearbeiten bleibt
+              // die Tastatur zu, bis ein Feld angetippt wird.
               autofocus: widget.existing == null,
+              nextFocus: _minutesFocus,
               onChanged: (_) => _changed(),
             ),
             GroupRow(
@@ -408,6 +421,8 @@ class _RecipeEditorState extends State<_RecipeEditor> {
             ),
             GroupTextField(
               controller: _minutes,
+              focusNode: _minutesFocus,
+              nextFocus: _yieldFocus,
               label: 'Zubereitungszeit (Min.)',
               keyboardType: TextInputType.number,
               onChanged: (_) => _changed(),
@@ -420,6 +435,8 @@ class _RecipeEditorState extends State<_RecipeEditor> {
           children: [
             GroupTextField(
               controller: _yieldCount,
+              focusNode: _yieldFocus,
+              nextFocus: _ingredients.firstOrNull?.focusNode,
               label: 'Menge',
               keyboardType: TextInputType.number,
               onChanged: (_) => _changed(),
@@ -467,6 +484,12 @@ class _RecipeEditorState extends State<_RecipeEditor> {
                               Expanded(
                                 child: GroupTextField(
                                   controller: item.controller,
+                                  focusNode: item.focusNode,
+                                  // Weiter zur nächsten Zutat; die letzte
+                                  // schließt die Tastatur.
+                                  nextFocus: index + 1 < _ingredients.length
+                                      ? _ingredients[index + 1].focusNode
+                                      : null,
                                   label: item.isHeading
                                       ? 'Zwischenüberschrift'
                                       : 'Zutat',
@@ -476,7 +499,6 @@ class _RecipeEditorState extends State<_RecipeEditor> {
                                   style: item.isHeading
                                       ? theme.textTheme.titleSmall
                                       : null,
-                                  textInputAction: TextInputAction.next,
                                   onChanged: (_) => _changed(),
                                 ),
                               ),

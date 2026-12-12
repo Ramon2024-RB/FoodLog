@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/foodlog_colors.dart';
 import '../../data/models/recipe.dart';
+import '../../widgets/keyboard.dart';
 import 'recipe_search.dart';
 
 /// Mehrfachauswahl der Ordner eines Rezepts: Tippen setzt oder entfernt den
@@ -13,6 +14,7 @@ Future<List<String>?> showFolderSelection(
   required List<RecipeFolder> folders,
   required List<String> selected,
 }) {
+  dismissKeyboard();
   return showModalBottomSheet<List<String>>(
     context: context,
     isScrollControlled: true,

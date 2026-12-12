@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/theme/foodlog_colors.dart';
 import 'buttons.dart';
+import 'keyboard.dart';
 
 /// Rückfrage mit „Abbrechen“ und Bestätigung. Liefert `true` bei
 /// Bestätigung.
@@ -62,6 +63,7 @@ Future<T?> showOptionsSheet<T>(
   required String title,
   required List<SheetOption<T>> options,
 }) {
+  dismissKeyboard();
   final ordered = [
     ...options.where((option) => !option.destructive),
     ...options.where((option) => option.destructive),
@@ -78,6 +80,7 @@ Future<T?> showOptionsSheet<T>(
           maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.8,
         ),
         child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.only(
             bottom: MediaQuery.paddingOf(sheetContext).bottom + 12,
           ),

@@ -244,25 +244,6 @@ abstract final class FoodLogTheme {
         showCheckmark: false,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: ButtonStyle(
-          shape: const WidgetStatePropertyAll(pill),
-          minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
-          side: WidgetStatePropertyAll(BorderSide(color: c.line)),
-          textStyle: WidgetStatePropertyAll(
-            text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected)
-                ? c.primarySoft
-                : c.surface,
-          ),
-          foregroundColor: WidgetStateProperty.resolveWith(
-            (states) =>
-                states.contains(WidgetState.selected) ? c.onPrimarySoft : c.ink,
-          ),
-        ),
-      ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) =>

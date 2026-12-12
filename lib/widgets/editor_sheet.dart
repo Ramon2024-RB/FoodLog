@@ -98,6 +98,53 @@ class _EditorSheetState extends State<EditorSheet> {
     }
   }
 
+  Widget _header(ThemeData theme, {required double maxActionWidth}) {
+    final actionConstraints = BoxConstraints(maxWidth: maxActionWidth);
+    return Row(
+      children: [
+        const SizedBox(width: 4),
+        ConstrainedBox(
+          constraints: actionConstraints,
+          child: NavTextAction(
+            label: 'Abbrechen',
+            onPressed: _saving ? null : _close,
+          ),
+        ),
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              widget.title,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleLarge,
+            ),
+          ),
+        ),
+        if (_saving)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          )
+        else
+          ConstrainedBox(
+            constraints: actionConstraints,
+            child: NavTextAction(
+              label: widget.saveLabel,
+              emphasized: true,
+              onPressed: widget.canSave ? _save : null,
+            ),
+          ),
+        const SizedBox(width: 4),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = FoodLogColors.of(context);
@@ -143,44 +190,14 @@ class _EditorSheetState extends State<EditorSheet> {
                         ),
                         SizedBox(
                           height: 52,
-                          child: Row(
-                            children: [
-                              const SizedBox(width: 4),
-                              NavTextAction(
-                                label: 'Abbrechen',
-                                onPressed: _saving ? null : _close,
-                              ),
-                              Expanded(
-                                child: Semantics(
-                                  header: true,
-                                  child: Text(
-                                    widget.title,
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleLarge,
-                                  ),
-                                ),
-                              ),
-                              if (_saving)
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 24),
-                                  child: SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                )
-                              else
-                                NavTextAction(
-                                  label: widget.saveLabel,
-                                  emphasized: true,
-                                  onPressed: widget.canSave ? _save : null,
-                                ),
-                              const SizedBox(width: 4),
-                            ],
+                          child: LayoutBuilder(
+                            builder: (context, constraints) => _header(
+                              theme,
+                              // Jede Aktion höchstens 30 % der Breite: Bei
+                              // großer Schrift verkleinern sich die Aktionen,
+                              // der Titel kürzt sich mit „…“.
+                              maxActionWidth: constraints.maxWidth * 0.3,
+                            ),
                           ),
                         ),
                       ],
@@ -190,6 +207,8 @@ class _EditorSheetState extends State<EditorSheet> {
                 Expanded(
                   child: ListView(
                     controller: widget.controller,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: EdgeInsets.only(
                       bottom: MediaQuery.viewInsetsOf(context).bottom + 32,
                     ),
@@ -221,6 +240,7 @@ class GroupTextField extends StatelessWidget {
     this.minLines,
     this.textCapitalization = TextCapitalization.sentences,
     this.focusNode,
+    this.nextFocus,
     this.onSubmitted,
     this.errorText,
     this.style,
@@ -237,6 +257,10 @@ class GroupTextField extends StatelessWidget {
   final int? minLines;
   final TextCapitalization textCapitalization;
   final FocusNode? focusNode;
+
+  /// Folgefeld: Die Eingabetaste zeigt „Weiter“ und springt dorthin. Ohne
+  /// Folgefeld zeigt ein einzeiliges Feld „Fertig“ und schließt die Tastatur.
+  final FocusNode? nextFocus;
   final ValueChanged<String>? onSubmitted;
   final String? errorText;
   final TextStyle? style;
@@ -250,7 +274,14 @@ class GroupTextField extends StatelessWidget {
       onSubmitted: onSubmitted,
       autofocus: autofocus,
       keyboardType: keyboardType,
-      textInputAction: textInputAction,
+      textInputAction:
+          textInputAction ??
+          (nextFocus != null
+              ? TextInputAction.next
+              : maxLines == 1
+              ? TextInputAction.done
+              : null),
+      onEditingComplete: nextFocus?.requestFocus,
       maxLines: maxLines,
       minLines: minLines,
       textCapitalization: textCapitalization,

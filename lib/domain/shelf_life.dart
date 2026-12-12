@@ -9,13 +9,20 @@ library;
 import '../data/models/pantry_item.dart';
 
 enum DateKind {
-  useBy('Verbrauchsdatum'),
-  bestBefore('MHD'),
-  none('Keins');
+  useBy('Verbrauchsdatum', 'Verbrauch bis'),
+  bestBefore('MHD', 'MHD'),
+  none('Keins', 'Keins');
 
-  const DateKind(this.label);
+  const DateKind(this.label, this.shortLabel);
 
   final String label;
+
+  /// Kurze Beschriftung für Auswahl-Segmente (angelehnt an „zu verbrauchen
+  /// bis“), damit sie nie umbricht.
+  final String shortLabel;
+
+  /// Reihenfolge in der Auswahl: MHD als häufigster Fall zuerst.
+  static const List<DateKind> choiceOrder = [bestBefore, useBy, none];
 
   static DateKind fromKey(String? key) => DateKind.values.firstWhere(
     (kind) => kind.name == key,

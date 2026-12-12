@@ -11,6 +11,8 @@ import '../../domain/units.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/editor_sheet.dart';
 import '../../widgets/feedback.dart';
+import '../../widgets/keyboard.dart';
+import '../../widgets/segmented_choice.dart';
 import '../../widgets/surface_group.dart';
 import '../common/stores.dart';
 
@@ -57,6 +59,7 @@ class _PantryEditorSheet extends StatefulWidget {
 class _PantryEditorSheetState extends State<_PantryEditorSheet> {
   late final TextEditingController _name;
   late final TextEditingController _quantity;
+  final FocusNode _quantityFocus = FocusNode();
   late String _unit;
   late Department _department;
   late String _location;
@@ -96,6 +99,7 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
   void dispose() {
     _name.dispose();
     _quantity.dispose();
+    _quantityFocus.dispose();
     super.dispose();
   }
 
@@ -123,6 +127,7 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
   }
 
   Future<void> _chooseDate() async {
+    dismissKeyboard();
     final now = DateTime.now();
     final result = await showDatePicker(
       context: context,
@@ -266,10 +271,12 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
               label: 'Name',
               hint: 'z. B. Milch, Tomaten, Nudeln',
               autofocus: widget.existing == null,
+              nextFocus: _quantityFocus,
               onChanged: _nameChanged,
             ),
             GroupTextField(
               controller: _quantity,
+              focusNode: _quantityFocus,
               label: 'Menge',
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
@@ -291,19 +298,14 @@ class _PantryEditorSheetState extends State<_PantryEditorSheet> {
           children: [
             Padding(
               padding: const EdgeInsets.all(12),
-              child: SegmentedButton<DateKind>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: DateKind.useBy,
-                    label: Text('Verbrauchsdatum'),
-                  ),
-                  ButtonSegment(value: DateKind.bestBefore, label: Text('MHD')),
-                  ButtonSegment(value: DateKind.none, label: Text('Keins')),
+              child: SegmentedChoice<DateKind>(
+                options: [
+                  for (final kind in DateKind.choiceOrder)
+                    SegmentedChoiceOption(value: kind, label: kind.shortLabel),
                 ],
-                selected: {_dateKind},
-                onSelectionChanged: (value) => setState(() {
-                  _dateKind = value.first;
+                selected: _dateKind,
+                onChanged: (kind) => setState(() {
+                  _dateKind = kind;
                   _dateKindChosen = true;
                   _hasChanges = true;
                 }),

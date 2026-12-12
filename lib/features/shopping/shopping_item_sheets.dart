@@ -9,6 +9,8 @@ import '../../domain/units.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/editor_sheet.dart';
 import '../../widgets/feedback.dart';
+import '../../widgets/keyboard.dart';
+import '../../widgets/segmented_choice.dart';
 import '../../widgets/surface_group.dart';
 
 /// „Artikel bearbeiten“: Name, Menge (leer = ohne Angabe) und Einheit.
@@ -42,6 +44,7 @@ class _ShoppingItemSheetState extends State<_ShoppingItemSheet> {
         ? Quantities.formatNumber(widget.item.quantity)
         : '',
   );
+  final FocusNode _quantityFocus = FocusNode();
   late String _unit = Units.selectionFor(widget.item.unit);
   bool _hasChanges = false;
 
@@ -49,6 +52,7 @@ class _ShoppingItemSheetState extends State<_ShoppingItemSheet> {
   void dispose() {
     _name.dispose();
     _quantity.dispose();
+    _quantityFocus.dispose();
     super.dispose();
   }
 
@@ -120,11 +124,12 @@ class _ShoppingItemSheetState extends State<_ShoppingItemSheet> {
             GroupTextField(
               controller: _name,
               label: 'Name',
-              autofocus: true,
+              nextFocus: _quantityFocus,
               onChanged: (_) => setState(() => _hasChanges = true),
             ),
             GroupTextField(
               controller: _quantity,
+              focusNode: _quantityFocus,
               label: 'Menge',
               hint: 'ohne Angabe',
               keyboardType: const TextInputType.numberWithOptions(
@@ -182,6 +187,7 @@ class _PurchaseDatesSheetState extends State<_PurchaseDatesSheet> {
   final Map<String, DateTime> _dates = {};
 
   Future<void> _pick(ShoppingItem item) async {
+    dismissKeyboard();
     final now = DateTime.now();
     final result = await showDatePicker(
       context: context,
@@ -223,21 +229,17 @@ class _PurchaseDatesSheetState extends State<_PurchaseDatesSheet> {
             children: [
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: SegmentedButton<DateKind>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(
-                      value: DateKind.useBy,
-                      label: Text('Verbrauchsdatum'),
-                    ),
-                    ButtonSegment(
-                      value: DateKind.bestBefore,
-                      label: Text('MHD'),
-                    ),
+                child: SegmentedChoice<DateKind>(
+                  options: [
+                    for (final kind in DateKind.choiceOrder)
+                      if (kind != DateKind.none)
+                        SegmentedChoiceOption(
+                          value: kind,
+                          label: kind.shortLabel,
+                        ),
                   ],
-                  selected: {_kinds[item.id]!},
-                  onSelectionChanged: (value) =>
-                      setState(() => _kinds[item.id] = value.first),
+                  selected: _kinds[item.id]!,
+                  onChanged: (kind) => setState(() => _kinds[item.id] = kind),
                 ),
               ),
               GroupRow(

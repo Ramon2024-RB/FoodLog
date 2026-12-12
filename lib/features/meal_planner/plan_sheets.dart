@@ -235,7 +235,6 @@ class _RecipePickerSheetState extends State<_RecipePickerSheet> {
         SearchField(
           controller: _search,
           hintText: 'Rezepte oder Zutaten suchen',
-          autofocus: true,
           onChanged: (_) => setState(() {}),
         ),
         Padding(
