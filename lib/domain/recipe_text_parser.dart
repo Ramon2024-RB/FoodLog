@@ -91,13 +91,18 @@ abstract final class RecipeTextParser {
   }
 
   static final RegExp _keycap = RegExp('(\\d)\uFE0F?\u20E3');
+  // Emojis und Bildzeichen: Symbole und Piktogramme, Flaggen, Hautfarben,
+  // Uhren, Sterne, Dingbats sowie Variantenwähler und Verbinder.
+  static const String _emojiRanges =
+      '\u{1F000}-\u{1FAFF}\u2600-\u27BF\u231A\u231B\u23E9-\u23FA'
+      '\u2B00-\u2BFF\u2934\u2935\u3030\u303D\u3297\u3299'
+      '\u00A9\u00AE\u2122\u{E0020}-\u{E007F}';
   static final RegExp _emoji = RegExp(
-    '[\\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}'
-    '\uFE0E\uFE0F\u200D\u20E3]',
+    '[$_emojiRanges\uFE0E\uFE0F\u200D\u20E3]',
     unicode: true,
   );
   static final RegExp _leadingEmoji = RegExp(
-    '^\\s*[\\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}]',
+    '^\\s*[$_emojiRanges]',
     unicode: true,
   );
   static final RegExp _url = RegExp(
@@ -458,6 +463,13 @@ class _Parser {
       return;
     }
     if (RegExp(r'^\d{1,4}$').hasMatch(text)) return; // Seitenzahl
+    // Schlagworte wie „vegetarisch“ ohne Menge und ohne Hauptwort.
+    if (!_Classify.isIngredient(text) &&
+        !RegExp(r'[\p{Lu}\d]', unicode: true).hasMatch(text)) {
+      unassigned.add(text);
+      ingredientOpen = false;
+      return;
+    }
     ingredients.add(IngredientEntry.item(_Classify.ingredientText(text)));
     lastIngredientRaw = text;
     ingredientOpen = true;

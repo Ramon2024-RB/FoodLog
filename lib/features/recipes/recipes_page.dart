@@ -12,6 +12,8 @@ import '../../widgets/surface_group.dart';
 import '../common/data_page.dart';
 import '../cooking/cook_suggestions_page.dart';
 import 'folder_page.dart';
+import 'import/recipe_image_reader.dart';
+import 'import/recipe_import.dart';
 import 'recipe_actions.dart';
 import 'recipe_editor_sheet.dart';
 import 'recipe_list.dart';
@@ -35,6 +37,11 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
   bool _hasPantry = false;
   CookSuggestions? _suggestions;
 
+  /// Texterkennung auf dem Gerät möglich (nur iOS); sonst wird die
+  /// Übernahme aus Fotos nicht angeboten.
+  bool _canReadImages = false;
+  bool _readerChecked = false;
+
   static const int _recentCount = 5;
 
   @override
@@ -47,6 +54,19 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
     _suggestions = _recipes.isEmpty || !_hasPantry
         ? null
         : CookSuggestions.of(_recipes, pantry);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_readerChecked) return;
+    _readerChecked = true;
+    _checkReader(AppScope.of(context).recipeImageReader);
+  }
+
+  Future<void> _checkReader(RecipeImageReader reader) async {
+    final available = await reader.isAvailable();
+    if (mounted) setState(() => _canReadImages = available);
   }
 
   @override
@@ -109,12 +129,20 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
     await showRecipeEditor(context, stores: stores);
   }
 
+  Future<void> _addRecipe() => showAddRecipeOptions(
+    context,
+    stores: stores,
+    canReadImages: _canReadImages,
+  );
+
   @override
   Widget build(BuildContext context) {
     return LargeTitleScaffold(
       title: 'Rezepte',
       controller: widget.scrollController,
-      actions: [RoundAddButton(label: 'Neues Rezept', onPressed: _newRecipe)],
+      actions: [
+        RoundAddButton(label: 'Rezept hinzufügen', onPressed: _addRecipe),
+      ],
       slivers: [
         if (loading)
           const SliverFillRemaining(
@@ -139,6 +167,23 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
                 FilledButton(
                   onPressed: _newRecipe,
                   child: const Text('Rezept anlegen'),
+                ),
+                const SizedBox(height: 8),
+                if (_canReadImages)
+                  TextButton.icon(
+                    onPressed: () => importRecipeFromImages(
+                      context,
+                      stores: stores,
+                      source: RecipeImageSource.photoLibrary,
+                    ),
+                    icon: const Icon(Icons.photo_library_rounded),
+                    label: const Text('Aus Foto oder Screenshot'),
+                  ),
+                TextButton.icon(
+                  onPressed: () =>
+                      importRecipeFromText(context, stores: stores),
+                  icon: const Icon(Icons.content_paste_rounded),
+                  label: const Text('Text einfügen'),
                 ),
               ],
             ),

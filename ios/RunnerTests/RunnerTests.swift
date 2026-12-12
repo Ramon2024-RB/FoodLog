@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 
 @testable import Runner
@@ -243,5 +244,36 @@ final class ShoppingListWriterTests: XCTestCase {
   func testNothingRecognized() throws {
     _ = try createDatabase()
     XCTAssertEqual(try ShoppingListWriter.add(" und ", to: url), .nothingRecognized)
+  }
+}
+
+/// Prüft die Umrechnung der Vision-Koordinaten (Ursprung unten links) in
+/// die Koordinaten für lib/domain/text_layout.dart (Ursprung oben links).
+final class TextRecognitionTests: XCTestCase {
+  func testConvertsBottomLeftToTopLeft() {
+    let box = TextRecognitionChannel.topLeftBox(
+      CGRect(x: 0.1, y: 0.7, width: 0.5, height: 0.05))
+    XCTAssertEqual(box.minX, 0.1, accuracy: 1e-9)
+    XCTAssertEqual(box.minY, 0.25, accuracy: 1e-9)
+    XCTAssertEqual(box.width, 0.5, accuracy: 1e-9)
+    XCTAssertEqual(box.height, 0.05, accuracy: 1e-9)
+  }
+
+  func testLineAtBottomOfImageEndsAtOne() {
+    let box = TextRecognitionChannel.topLeftBox(
+      CGRect(x: 0, y: 0, width: 1, height: 0.1))
+    XCTAssertEqual(box.minY, 0.9, accuracy: 1e-9)
+    XCTAssertEqual(box.maxY, 1, accuracy: 1e-9)
+  }
+
+  func testClampsBoxesOutsideTheImage() {
+    let box = TextRecognitionChannel.topLeftBox(
+      CGRect(x: -0.1, y: 0.95, width: 0.5, height: 0.1))
+    XCTAssertEqual(box.minX, 0, accuracy: 1e-9)
+    XCTAssertEqual(box.minY, 0, accuracy: 1e-9)
+    XCTAssertEqual(box.width, 0.4, accuracy: 1e-9)
+    XCTAssertEqual(box.height, 0.05, accuracy: 1e-9)
+    XCTAssertEqual(
+      TextRecognitionChannel.topLeftBox(CGRect(x: 2, y: 2, width: 1, height: 1)), .zero)
   }
 }

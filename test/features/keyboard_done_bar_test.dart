@@ -155,7 +155,9 @@ void main() {
       await tester.runAsync(harness.database);
       await harness.pump(tester);
       await _openTab(tester, 'Rezepte');
-      await tester.tap(find.byTooltip('Neues Rezept'));
+      await tester.tap(find.byTooltip('Rezept hinzufügen'));
+      await AppHarness.settle(tester);
+      await tester.tap(find.text('Neues Rezept'));
       await AppHarness.settle(tester);
       _showKeyboard(tester);
       await tester.pumpAndSettle();

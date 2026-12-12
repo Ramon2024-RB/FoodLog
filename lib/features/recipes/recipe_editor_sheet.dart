@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../app/theme/foodlog_colors.dart';
 import '../../data/models/recipe.dart';
+import '../../domain/recipe_text_parser.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/editor_sheet.dart';
 import '../../widgets/feedback.dart';
@@ -18,12 +19,19 @@ import 'recipe_search.dart';
 
 /// Öffnet den Rezepteditor („Neues Rezept“ bzw. „Rezept bearbeiten“).
 /// Liefert `true`, wenn gespeichert wurde.
+///
+/// Mit [draft] ist der Editor mit einem automatisch erkannten Rezept
+/// vorbefüllt (Übernahme aus Foto oder Text); gespeichert wird erst nach
+/// Prüfung. [sourceImage] ist das erste Bild der Übernahme; es kann
+/// ausdrücklich als Rezeptfoto gewählt werden.
 Future<bool> showRecipeEditor(
   BuildContext context, {
   required Stores stores,
   Recipe? recipe,
   String? folderId,
   bool favorite = false,
+  RecipeDraft? draft,
+  String? sourceImage,
 }) async {
   // In dieser Sitzung kopierte Fotodateien; was nicht gespeichert wird,
   // wird danach wieder gelöscht.
@@ -36,6 +44,8 @@ Future<bool> showRecipeEditor(
       existing: recipe,
       folderId: folderId,
       favorite: favorite,
+      draft: recipe == null ? draft : null,
+      sourceImage: recipe == null ? sourceImage : null,
       addedPaths: addedPaths,
       usedPaths: usedPaths,
     ),
@@ -89,6 +99,8 @@ class _RecipeEditor extends StatefulWidget {
     required this.existing,
     required this.folderId,
     required this.favorite,
+    required this.draft,
+    required this.sourceImage,
     required this.addedPaths,
     required this.usedPaths,
   });
@@ -97,6 +109,8 @@ class _RecipeEditor extends StatefulWidget {
   final Recipe? existing;
   final String? folderId;
   final bool favorite;
+  final RecipeDraft? draft;
+  final String? sourceImage;
   final Set<String> addedPaths;
   final Set<String> usedPaths;
 
@@ -121,23 +135,34 @@ class _RecipeEditorState extends State<_RecipeEditor> {
   List<RecipePhoto> _extraPhotos = [];
   late final String _initialState;
 
+  /// Erkannte Zeilen ohne sichere Zuordnung (nur bei einer Übernahme).
+  late final List<String> _unassigned = [...?widget.draft?.unassigned];
+  bool _unassignedExpanded = true;
+
   @override
   void initState() {
     super.initState();
     final recipe = widget.existing;
-    _title = TextEditingController(text: recipe?.title ?? '');
-    _minutes = TextEditingController(
-      text: recipe == null || recipe.minutes <= 0 ? '' : '${recipe.minutes}',
+    final draft = widget.draft;
+    final minutes = recipe?.minutes ?? draft?.minutes ?? 0;
+    _title = TextEditingController(text: recipe?.title ?? draft?.title ?? '');
+    _minutes = TextEditingController(text: minutes <= 0 ? '' : '$minutes');
+    _yieldCount = TextEditingController(
+      text: '${recipe?.yieldCount ?? draft?.yieldCount ?? 2}',
     );
-    _yieldCount = TextEditingController(text: '${recipe?.yieldCount ?? 2}');
-    _notes = TextEditingController(text: recipe?.description ?? '');
-    _yieldUnit = recipe?.yieldUnit ?? YieldUnit.portions;
+    _notes = TextEditingController(
+      text: recipe?.description ?? draft?.notes ?? '',
+    );
+    _yieldUnit = recipe?.yieldUnit ?? draft?.yieldUnit ?? YieldUnit.portions;
     _folderIds = [
       ...?recipe?.folderIds,
       if (recipe == null && widget.folderId != null) widget.folderId!,
     ];
     _ingredients = [
-      for (final entry in recipe?.ingredients ?? const <IngredientEntry>[])
+      for (final entry
+          in recipe?.ingredients ??
+              draft?.ingredients ??
+              const <IngredientEntry>[])
         _IngredientDraft(entry.text, isHeading: entry.isHeading),
     ];
     if (_ingredients.isEmpty) {
@@ -149,14 +174,17 @@ class _RecipeEditorState extends State<_RecipeEditor> {
     _cover = photos.where((photo) => photo.isCover).firstOrNull;
     _extraPhotos = photos.where((photo) => photo.stepIndex == null).toList();
     _steps = [
-      for (final (index, text) in (recipe?.steps ?? const <String>[]).indexed)
+      for (final (index, text)
+          in (recipe?.steps ?? draft?.steps ?? const <String>[]).indexed)
         _StepDraft(
           text,
           photo: photos.where((photo) => photo.stepIndex == index).firstOrNull,
         ),
     ];
     if (_steps.isEmpty) _steps.add(_StepDraft(''));
-    _initialState = _snapshot();
+    // Ein übernommenes Rezept gilt von Anfang an als Änderung: Abbrechen
+    // fragt nach, damit die Erkennung nicht versehentlich verloren geht.
+    _initialState = draft == null ? _snapshot() : '';
   }
 
   @override
@@ -198,13 +226,24 @@ class _RecipeEditorState extends State<_RecipeEditor> {
   void _changed() => setState(() {});
 
   static const String _removePhoto = 'remove';
+  static const String _sourcePhoto = 'source';
 
-  /// Fragt nach der Quelle; liefert [ImageSource] oder [_removePhoto].
-  Future<Object?> _askPhotoSource({required bool existing}) {
+  /// Fragt nach der Quelle; liefert [ImageSource], [_removePhoto] oder
+  /// [_sourcePhoto] (erstes Bild der Übernahme, nur beim Titelbild).
+  Future<Object?> _askPhotoSource({
+    required bool existing,
+    bool offerSource = false,
+  }) {
     return showOptionsSheet<Object>(
       context,
       title: 'Foto',
       options: [
+        if (offerSource)
+          const SheetOption(
+            value: _sourcePhoto,
+            label: 'Erstes Bild der Übernahme',
+            icon: Icons.image_rounded,
+          ),
         const SheetOption(
           value: ImageSource.camera,
           label: 'Foto aufnehmen',
@@ -226,22 +265,26 @@ class _RecipeEditorState extends State<_RecipeEditor> {
     );
   }
 
-  Future<RecipePhoto?> _importPhoto(ImageSource source, int stepIndex) async {
+  Future<RecipePhoto?> _importPhoto(Object source, int stepIndex) async {
     try {
-      // Fotos werden ohne Metadaten (z. B. Aufnahmeort) übernommen und als
-      // Kopie im App-Ordner gespeichert.
-      final picked = await ImagePicker().pickImage(
-        source: source,
-        imageQuality: 82,
-        maxWidth: 1800,
-        requestFullMetadata: false,
-      );
-      if (picked == null) return null;
+      final String sourcePath;
+      if (source is ImageSource) {
+        // Fotos werden ohne Metadaten (z. B. Aufnahmeort) übernommen und
+        // als Kopie im App-Ordner gespeichert.
+        final picked = await ImagePicker().pickImage(
+          source: source,
+          imageQuality: 82,
+          maxWidth: 1800,
+          requestFullMetadata: false,
+        );
+        if (picked == null) return null;
+        sourcePath = picked.path;
+      } else {
+        // Erstes Bild der Übernahme, nur auf ausdrücklichen Wunsch.
+        sourcePath = widget.sourceImage!;
+      }
       final photoId = _newId();
-      final path = await widget.stores.recipes.importPhoto(
-        picked.path,
-        photoId,
-      );
+      final path = await widget.stores.recipes.importPhoto(sourcePath, photoId);
       widget.addedPaths.add(path);
       return RecipePhoto(
         id: photoId,
@@ -264,16 +307,16 @@ class _RecipeEditorState extends State<_RecipeEditor> {
   }
 
   Future<void> _editCover() async {
-    final source = await _askPhotoSource(existing: _cover != null);
+    final source = await _askPhotoSource(
+      existing: _cover != null,
+      offerSource: widget.sourceImage != null,
+    );
     if (source == null || !mounted) return;
     if (source == _removePhoto) {
       setState(() => _cover = null);
       return;
     }
-    final photo = await _importPhoto(
-      source as ImageSource,
-      RecipePhoto.coverStepIndex,
-    );
+    final photo = await _importPhoto(source, RecipePhoto.coverStepIndex);
     if (photo != null && mounted) setState(() => _cover = photo);
   }
 
@@ -284,7 +327,7 @@ class _RecipeEditorState extends State<_RecipeEditor> {
       setState(() => step.photo = null);
       return;
     }
-    final photo = await _importPhoto(source as ImageSource, 0);
+    final photo = await _importPhoto(source, 0);
     if (photo != null && mounted) setState(() => step.photo = photo);
   }
 
@@ -320,6 +363,67 @@ class _RecipeEditorState extends State<_RecipeEditor> {
   void _removeStep(_StepDraft step) {
     setState(() => _steps.remove(step));
     step.controller.dispose();
+  }
+
+  /// Übernimmt eine nicht zugeordnete Zeile als Zutat, Schritt oder Notiz
+  /// oder verwirft sie.
+  Future<void> _assignLine(String line) async {
+    final target = await showOptionsSheet<_LineTarget>(
+      context,
+      title: 'Zeile übernehmen',
+      options: const [
+        SheetOption(
+          value: _LineTarget.ingredient,
+          label: 'Als Zutat',
+          icon: Icons.add_rounded,
+        ),
+        SheetOption(
+          value: _LineTarget.step,
+          label: 'Als Schritt',
+          icon: Icons.format_list_numbered_rounded,
+        ),
+        SheetOption(
+          value: _LineTarget.notes,
+          label: 'Zu den Notizen',
+          icon: Icons.notes_rounded,
+        ),
+        SheetOption(
+          value: _LineTarget.discard,
+          label: 'Verwerfen',
+          icon: Icons.delete_outline_rounded,
+          destructive: true,
+        ),
+      ],
+    );
+    if (target == null || !mounted) return;
+    setState(() {
+      _unassigned.remove(line);
+      switch (target) {
+        case _LineTarget.ingredient:
+          final empty = _ingredients.where(
+            (item) => !item.isHeading && item.controller.text.trim().isEmpty,
+          );
+          if (empty.isNotEmpty) {
+            empty.first.controller.text = line;
+          } else {
+            _ingredients.add(_IngredientDraft(line, isHeading: false));
+          }
+        case _LineTarget.step:
+          final empty = _steps.where(
+            (step) => step.controller.text.trim().isEmpty,
+          );
+          if (empty.isNotEmpty) {
+            empty.first.controller.text = line;
+          } else {
+            _steps.add(_StepDraft(line));
+          }
+        case _LineTarget.notes:
+          final notes = _notes.text.trim();
+          _notes.text = notes.isEmpty ? line : '$notes\n$line';
+        case _LineTarget.discard:
+          break;
+      }
+    });
   }
 
   Future<bool> _save() async {
@@ -381,6 +485,58 @@ class _RecipeEditorState extends State<_RecipeEditor> {
     }
   }
 
+  /// Einklappbarer Bereich „Nicht zugeordnet“ mit den unsicheren Zeilen.
+  List<Widget> _unassignedSection() {
+    final colors = FoodLogColors.of(context);
+    final count = _unassigned.length;
+    return [
+      GroupSectionTitle(
+        title: 'Nicht zugeordnet',
+        trailing: Semantics(
+          button: true,
+          label: _unassignedExpanded
+              ? 'Nicht zugeordnet einklappen'
+              : 'Nicht zugeordnet ausklappen',
+          excludeSemantics: true,
+          child: TextButton.icon(
+            onPressed: () =>
+                setState(() => _unassignedExpanded = !_unassignedExpanded),
+            iconAlignment: IconAlignment.end,
+            icon: Icon(
+              _unassignedExpanded
+                  ? Icons.expand_less_rounded
+                  : Icons.expand_more_rounded,
+            ),
+            label: Text(count == 1 ? '1 Zeile' : '$count Zeilen'),
+          ),
+        ),
+      ),
+      if (_unassignedExpanded) ...[
+        SurfaceGroup(
+          dividerIndent: 16,
+          children: [
+            for (final line in _unassigned)
+              GroupRow(
+                title: line,
+                titleStyle: Theme.of(context).textTheme.bodyLarge,
+                trailing: Icon(
+                  Icons.more_horiz_rounded,
+                  color: colors.inkSecondary,
+                ),
+                showChevron: false,
+                semanticLabel: '$line. Zum Übernehmen tippen.',
+                onTap: () => _assignLine(line),
+              ),
+          ],
+        ),
+        const GroupFooter(
+          'Tippe auf eine Zeile, um sie als Zutat, Schritt oder Notiz zu '
+          'übernehmen. Nicht übernommene Zeilen werden nicht gespeichert.',
+        ),
+      ],
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = FoodLogColors.of(context);
@@ -392,6 +548,7 @@ class _RecipeEditorState extends State<_RecipeEditor> {
       hasChanges: _hasChanges,
       onSave: _save,
       children: [
+        if (widget.draft != null) _ImportBanner(unassigned: _unassigned.length),
         const SizedBox(height: 8),
         _CoverPicker(
           photo: _cover == null
@@ -407,9 +564,10 @@ class _RecipeEditorState extends State<_RecipeEditor> {
               controller: _title,
               label: 'Titel',
               hint: 'z. B. Gemüsecurry',
-              // Nur beim neuen Rezept sofort tippen; beim Bearbeiten bleibt
-              // die Tastatur zu, bis ein Feld angetippt wird.
-              autofocus: widget.existing == null,
+              // Nur beim neuen Rezept sofort tippen; beim Bearbeiten und
+              // beim Prüfen einer Übernahme bleibt die Tastatur zu, bis ein
+              // Feld angetippt wird.
+              autofocus: widget.existing == null && widget.draft == null,
               nextFocus: _minutesFocus,
               onChanged: (_) => _changed(),
             ),
@@ -637,6 +795,7 @@ class _RecipeEditorState extends State<_RecipeEditor> {
             ),
           ),
         ),
+        if (_unassigned.isNotEmpty) ..._unassignedSection(),
         const GroupSectionTitle(title: 'Notizen'),
         SurfaceGroup(
           children: [
@@ -653,6 +812,73 @@ class _RecipeEditorState extends State<_RecipeEditor> {
         if (widget.existing == null)
           const GroupFooter('Pflichtfeld ist nur der Titel.'),
       ],
+    );
+  }
+}
+
+/// Ziel einer nicht zugeordneten Zeile.
+enum _LineTarget { ingredient, step, notes, discard }
+
+/// Hinweis oben im Editor nach einer automatischen Übernahme.
+class _ImportBanner extends StatelessWidget {
+  const _ImportBanner({required this.unassigned});
+
+  final int unassigned;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FoodLogColors.of(context);
+    final theme = Theme.of(context);
+    final detail = switch (unassigned) {
+      0 => null,
+      1 => '1 Zeile steht unten unter „Nicht zugeordnet“.',
+      _ => '$unassigned Zeilen stehen unten unter „Nicht zugeordnet“.',
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Semantics(
+        container: true,
+        liveRegion: true,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: colors.primarySoft,
+            borderRadius: BorderRadius.circular(FoodLogRadius.m),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ExcludeSemantics(
+                child: Icon(
+                  Icons.auto_awesome_rounded,
+                  color: colors.onPrimarySoft,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Automatisch erkannt – bitte prüfen.',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: colors.onPrimarySoft,
+                      ),
+                    ),
+                    if (detail != null)
+                      Text(
+                        detail,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onPrimarySoft,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

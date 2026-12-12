@@ -5,6 +5,7 @@ import UserNotifications
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var speechInput: SpeechInputChannel?
+  private var textRecognition: TextRecognitionChannel?
 
   override func application(
     _ application: UIApplication,
@@ -23,6 +24,10 @@ import UserNotifications
     }
     if let speech = engineBridge.pluginRegistry.registrar(forPlugin: "FoodLogSpeech") {
       speechInput = SpeechInputChannel(registrar: speech)
+    }
+    // Texterkennung für Rezepte aus Fotos und Screenshots (nur auf dem Gerät).
+    if let recognition = engineBridge.pluginRegistry.registrar(forPlugin: "FoodLogTextRecognition") {
+      textRecognition = TextRecognitionChannel(registrar: recognition)
     }
     guard let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FoodLogSystem") else {
       return

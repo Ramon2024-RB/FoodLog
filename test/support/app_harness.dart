@@ -5,7 +5,9 @@ import 'package:foodlog/app/app.dart';
 import 'package:foodlog/app/app_scope.dart';
 import 'package:foodlog/data/app_database.dart';
 import 'package:foodlog/data/app_settings.dart';
+import 'package:foodlog/domain/text_layout.dart';
 import 'package:foodlog/features/cooking/timer_alerts.dart';
+import 'package:foodlog/features/recipes/import/recipe_image_reader.dart';
 import 'package:foodlog/features/shopping/speech_input.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -94,6 +96,40 @@ class FakeSpeechInput implements SpeechInput {
   Future<void> openSystemSettings() async => settingsOpened++;
 }
 
+/// Bildauswahl und Texterkennung ohne Plattform: liefert vorgegebene
+/// Bilder und Zeilen.
+class FakeRecipeImageReader implements RecipeImageReader {
+  bool available = true;
+
+  /// Pfade, die die Auswahl liefert (leer = abgebrochen).
+  List<String> picked = [];
+
+  /// Erkannte Zeilen je Bildpfad.
+  Map<String, List<RecognizedLine>> lines = {};
+
+  /// Fehlercode, mit dem die Erkennung scheitert, oder `null`.
+  String? failure;
+  final List<String> recognized = [];
+  final List<String> discarded = [];
+
+  @override
+  Future<bool> isAvailable() async => available;
+
+  @override
+  Future<List<String>> pickImages(RecipeImageSource source) async => picked;
+
+  @override
+  Future<List<RecognizedLine>> recognizeText(String path) async {
+    recognized.add(path);
+    if (failure case final code?) throw TextRecognitionException(code);
+    return lines[path] ?? const [];
+  }
+
+  @override
+  Future<void> discardImages(List<String> paths) async =>
+      discarded.addAll(paths);
+}
+
 /// Startet die App mit leerer Datenbank in einem eigenen Ordner.
 class AppHarness {
   AppHarness._(this.directory, this.settings, this.alerts);
@@ -102,6 +138,7 @@ class AppHarness {
   final AppSettings settings;
   final FakeTimerAlerts alerts;
   final FakeSpeechInput speech = FakeSpeechInput();
+  final FakeRecipeImageReader imageReader = FakeRecipeImageReader();
 
   static AppHarness create({Appearance appearance = Appearance.light}) {
     final directory = Directory.systemTemp.createTempSync('foodlog_app_');
@@ -118,6 +155,7 @@ class AppHarness {
     settings: settings,
     timerAlerts: alerts,
     speechInput: speech,
+    recipeImageReader: imageReader,
   );
 
   Future<void> pump(WidgetTester tester, {double textScale = 1}) async {
