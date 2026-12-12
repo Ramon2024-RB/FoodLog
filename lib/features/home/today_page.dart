@@ -194,6 +194,7 @@ class _TodayPageState extends State<TodayPage> with DataPage {
       meal: hero,
       hasRecipes: _hasRecipes,
       recipeAvailable: recipe != null,
+      yieldUnit: recipe?.yieldUnit ?? YieldUnit.portions,
       photo: cover == null ? null : stores.recipes.photoFile(cover),
       onPlan: () => showRecipePicker(
         context,
@@ -277,6 +278,7 @@ class _TodayPageState extends State<TodayPage> with DataPage {
       tiles: true,
       showActions: showActions,
       recipeAvailable: recipe != null,
+      yieldUnit: recipe?.yieldUnit ?? YieldUnit.portions,
       photo: cover == null ? null : stores.recipes.photoFile(cover),
       addLabel: '${slot.label} heute planen',
       onAdd: add,

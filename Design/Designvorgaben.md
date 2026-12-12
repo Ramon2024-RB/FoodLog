@@ -379,7 +379,8 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
   (`primarySoft`/`onPrimarySoft`, `pill`). Darunter Gruppe mit genau zwei Zeilen **Mittag** / **Abend**:
   - leer: „Mittag“ `inkSecondary`, rechts `add_rounded` `primary` (Label „Mittag am Montag planen“) →
     Aktions-Sheet „Rezept wählen“ / „Freitext eingeben“.
-  - Rezept: Mini-Bild 44, Tageszeit klein über Titel, rechts „4 Port.“. Tippen → Rezeptdetail.
+  - Rezept: Mini-Bild 44, Tageszeit klein über Titel, rechts „4 Port.“ bzw. in der Einheit des Rezepts
+    („2 Bleche“, „1 Brot“, „12 Stück“; auch Hero-Karte und VoiceOver). Tippen → Rezeptdetail.
   - Freitext kursiv ohne Bild; gekocht: `check_circle_rounded` `herb`, Titel `inkSecondary`.
 - Aktionen (langes Drücken): „Rezept öffnen“, „Gekocht“, „Portionen ändern“, „Verschieben …“, „Löschen“
   (rot). Wischen löscht mit Rückgängig.
@@ -417,7 +418,7 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
 hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ rot).
 - Kopfbild 4:3, Rand 16, Radius 20 (nur wenn vorhanden). Titel `headlineMedium`, Metazeile
   `labelMedium` `inkSecondary`: `schedule_rounded` „30 Min.“ · Ordnernamen (mehrere mit Komma).
-- **„Ergibt“:** Gruppe mit Zeile „Ergibt“, Wert mit Einheit („4 Portionen“, „12 Stück“, „1 Kuchen“), rechts
+- **„Ergibt“:** Gruppe mit Zeile „Ergibt“, Wert mit Einheit („4 Portionen“, „12 Stück“, „1 Kuchen“, „2 Bleche“), rechts
   zwei Kreise 36 `primarySoft` mit `remove_rounded`/`add_rounded` (Tap 44). Bei Abweichung Fußzeile
   „Mengen umgerechnet“ + Text-Button „Zurücksetzen“.
 - **Zutaten:** je Zwischenüberschrift ein `GroupSectionTitle` (ohne: „Zutaten“) und eine Gruppe. Zeile: Menge
@@ -434,7 +435,10 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
 1. Foto 4:3 (`primarySoft`, `add_a_photo_rounded`, „Foto hinzufügen“) → „Foto aufnehmen“, „Aus Fotos
    wählen“, ggf. „Foto entfernen“ (rot). 2. Titel („z. B. Gemüsecurry“), Ordner (alle zugeordneten, mit
    Komma; Tippen → Mehrfachauswahl wie „Ordner …“), Zubereitungszeit (Min.).
-3. „Ergibt“: Zahl + Einheit genau **Portionen / Stück / Kuchen** (`SegmentedButton`).
+3. „Ergibt“: Zahl + Einheit genau **Portionen / Stück / Kuchen / Brote / Bleche** als Reihe `ChoiceChip`
+   (`Wrap`, Abstand 8, bricht bei großer Schrift um; gewählt `primary`/`onPrimary`, nie Grün). Kein
+   `SegmentedButton`: fünf Felder passen auf 393 pt nicht. Tap-Fläche ≥ 44 (Chip 36 + Tap-Ziel 48),
+   VoiceOver sagt „ausgewählt“. Anzeige immer mit Singular/Plural („1 Blech“, „2 Bleche“, „1 Brot“).
 4. „Zutaten“: je Zeile ein Feld („250 g Mehl“). Darunter Text-Buttons „Zutat hinzufügen“ und
    „Zwischenüberschrift hinzufügen“; Zwischenüberschrift als Zeile 15/800 mit Hinweis „z. B. Für den Teig“.
    Umsortieren per Ziehgriff `drag_handle_rounded` rechts, Löschen per Wischen.

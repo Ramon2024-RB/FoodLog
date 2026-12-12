@@ -13,7 +13,7 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
   Vorrat, Kochvorschläge und offene Einkäufe.
 - **Rezepte** mit Zutaten (auch mit Zwischenüberschriften), Zubereitungs-
   schritten, Titel- und Schrittfotos, Ordnern (auch verschachtelt), Favoriten
-  und Suche. „Ergibt“ in Portionen, Stück oder Kuchen; Mengen werden
+  und Suche. „Ergibt“ in Portionen, Stück, Kuchen, Broten oder Blechen; Mengen werden
   küchentauglich umgerechnet. Die Detailseite zeigt je Zutat, ob sie vorrätig
   ist, und setzt Fehlendes nach einer Vorschau auf die Einkaufsliste.
 - **Kochmodus** im Vollbild: ein Schritt pro Seite, Bildschirm bleibt an,

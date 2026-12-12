@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodlog/app/theme/foodlog_theme.dart';
 import 'package:foodlog/data/models/meal_plan_entry.dart';
+import 'package:foodlog/data/models/recipe.dart';
 import 'package:foodlog/domain/hero_meal.dart';
 import 'package:foodlog/features/home/today_hero_card.dart';
 import 'package:foodlog/widgets/cooking_pot_illustration.dart';
@@ -33,6 +34,7 @@ Future<_Calls> _pump(
   WidgetTester tester, {
   required HeroMeal meal,
   bool hasRecipes = true,
+  YieldUnit yieldUnit = YieldUnit.portions,
   bool dark = false,
   double textScale = 1,
 }) async {
@@ -55,6 +57,7 @@ Future<_Calls> _pump(
                 greeting: 'Guten Abend',
                 meal: meal,
                 hasRecipes: hasRecipes,
+                yieldUnit: yieldUnit,
                 onPlan: calls.call('plan'),
                 onCreateRecipe: calls.call('recipe'),
                 onPlanAhead: calls.call('ahead'),
@@ -73,6 +76,21 @@ Future<_Calls> _pump(
 }
 
 void main() {
+  testWidgets('geplante Menge in der Einheit des Rezepts', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(
+      tester,
+      meal: HeroMeal(slot: MealSlot.dinner, entry: _entry()),
+      yieldUnit: YieldUnit.tray,
+    );
+    expect(find.text('Abend · 4 Bleche'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Abend, Gemüsecurry, 4 Bleche'),
+      findsOneWidget,
+    );
+    semantics.dispose();
+  });
+
   testWidgets('H1: Zielmahlzeit frei, Rezepte vorhanden', (tester) async {
     final calls = await _pump(
       tester,

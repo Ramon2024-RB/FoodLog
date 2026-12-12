@@ -8,6 +8,7 @@ import 'package:foodlog/data/recipe_storage.dart';
 import 'package:foodlog/data/shopping_storage.dart';
 import 'package:foodlog/domain/shelf_life.dart';
 import 'package:foodlog/features/cooking/cooking_mode_page.dart';
+import 'package:foodlog/features/recipes/recipe_editor_sheet.dart';
 import 'package:foodlog/widgets/floating_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -362,6 +363,47 @@ void main() {
     });
     expect(recipe!.title, 'Rotes Gemüsecurry');
     expect(recipe.folderIds, ['f1', 'f2']);
+  });
+
+  testWidgets('Editor speichert die per Chip gewählte Ergibt-Einheit', (
+    tester,
+  ) async {
+    harness = AppHarness.create();
+    await tester.runAsync(() => _seed(harness));
+    await harness.pump(tester);
+
+    await tester.tap(find.text('Rezepte').last);
+    await AppHarness.settle(tester);
+    await tester.tap(find.text('Alle Rezepte'));
+    await AppHarness.settle(tester);
+    await tester.tap(find.text('Gemüsecurry').last);
+    await AppHarness.settle(tester);
+    await tester.tap(find.text('Bearbeiten'));
+    await AppHarness.settle(tester);
+
+    final tray = find.byKey(const ValueKey('yield-unit-tray'));
+    await tester.scrollUntilVisible(
+      tray,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await AppHarness.settle(tester);
+    expect(find.byType(SegmentedButton<YieldUnit>), findsNothing);
+    expect(find.byType(YieldUnitPicker), findsOneWidget);
+
+    await tester.tap(tray);
+    await AppHarness.settle(tester);
+    await tester.tap(find.text('Speichern'));
+    await AppHarness.settle(tester);
+    expect(find.textContaining('2 Bleche'), findsWidgets);
+
+    final recipe = await tester.runAsync(() async {
+      final recipes = RecipeStorage();
+      await recipes.initialize();
+      return recipes.getRecipe('curry');
+    });
+    expect(recipe!.yieldUnit, YieldUnit.tray);
+    expect(recipe.yieldText, '2 Bleche');
   });
 
   testWidgets('Dunkle Darstellung und große Schrift ohne Fehler', (

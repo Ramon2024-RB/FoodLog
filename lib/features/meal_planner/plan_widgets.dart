@@ -5,12 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/foodlog_colors.dart';
 import '../../data/models/meal_plan_entry.dart';
+import '../../data/models/recipe.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/surface_group.dart';
 import '../common/recipe_widgets.dart';
 
 /// Ein Platz im Essensplan (Mittag oder Abend): leer mit Plus-Knopf,
-/// Rezept mit Bild 44 und Portionen, Freitext kursiv, gekocht mit Haken.
+/// Rezept mit Bild 44 und geplanter Menge, Freitext kursiv, gekocht mit Haken.
 class PlanSlotRow extends StatelessWidget {
   const PlanSlotRow({
     super.key,
@@ -20,6 +21,7 @@ class PlanSlotRow extends StatelessWidget {
     required this.onAdd,
     this.photo,
     this.recipeAvailable = true,
+    this.yieldUnit = YieldUnit.portions,
     this.emptyText,
     this.onTap,
     this.onLongPress,
@@ -36,6 +38,9 @@ class PlanSlotRow extends StatelessWidget {
 
   /// `false`, wenn das Rezept inzwischen gelöscht wurde.
   final bool recipeAvailable;
+
+  /// Einheit der geplanten Menge, wie „Ergibt“ des Rezepts.
+  final YieldUnit yieldUnit;
 
   /// Text für einen leeren Platz; ohne Angabe die Tageszeit.
   final String? emptyText;
@@ -147,7 +152,7 @@ class PlanSlotRow extends StatelessWidget {
         color: entry.cooked ? colors.inkSecondary : null,
         fontStyle: isRecipe ? null : FontStyle.italic,
       ),
-      value: isRecipe ? '${entry.servings} Port.' : null,
+      value: isRecipe ? yieldUnit.formatShort(entry.servings) : null,
       showChevron: isRecipe,
       trailing: inlineCooked
           ? TextButton(
@@ -161,7 +166,7 @@ class PlanSlotRow extends StatelessWidget {
       semanticLabel: [
         slot.label,
         entry.title,
-        if (isRecipe) '${entry.servings} Portionen',
+        if (isRecipe) yieldUnit.format(entry.servings),
         if (entry.cooked) 'gekocht',
       ].join(', '),
     );

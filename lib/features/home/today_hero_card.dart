@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/foodlog_colors.dart';
+import '../../data/models/recipe.dart';
 import '../../domain/hero_meal.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/cooking_pot_illustration.dart';
@@ -54,6 +55,7 @@ class TodayHeroCard extends StatelessWidget {
     this.onOpen,
     this.onActions,
     this.recipeAvailable = true,
+    this.yieldUnit = YieldUnit.portions,
     this.photo,
   });
 
@@ -63,6 +65,9 @@ class TodayHeroCard extends StatelessWidget {
 
   /// `false`, wenn das geplante Rezept inzwischen gelöscht wurde.
   final bool recipeAvailable;
+
+  /// Einheit der geplanten Menge, wie „Ergibt“ des Rezepts.
+  final YieldUnit yieldUnit;
 
   /// Rezeptbild des geplanten Rezepts.
   final File? photo;
@@ -100,8 +105,7 @@ class TodayHeroCard extends StatelessWidget {
       ),
       TodayHeroState.recipePlanned => (
         entry!.title,
-        '$slot · ${entry.servings} '
-            '${entry.servings == 1 ? 'Portion' : 'Portionen'}',
+        '$slot · ${yieldUnit.format(entry.servings)}',
       ),
       TodayHeroState.freeTextPlanned => (entry!.title, slot),
       TodayHeroState.cooked => (
@@ -193,8 +197,7 @@ class TodayHeroCard extends StatelessWidget {
         Semantics(
           container: true,
           label: state == TodayHeroState.recipePlanned
-              ? '$slot, ${entry!.title}, ${entry.servings} '
-                    '${entry.servings == 1 ? 'Portion' : 'Portionen'}'
+              ? '$slot, ${entry!.title}, ${yieldUnit.format(entry.servings)}'
               : subtitle,
           excludeSemantics: true,
           child: Text(

@@ -276,6 +276,7 @@ class _MealPlannerPageState extends State<MealPlannerPage> with DataPage {
         slot: slot,
         entry: entry,
         recipeAvailable: recipe != null,
+        yieldUnit: recipe?.yieldUnit ?? YieldUnit.portions,
         photo: cover == null ? null : stores.recipes.photoFile(cover),
         addLabel: '${slot.label} am $weekday planen',
         onAdd: add,

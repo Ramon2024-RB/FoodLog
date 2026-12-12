@@ -1,21 +1,32 @@
 /// Einheit für „Ergibt“ eines Rezepts.
+///
+/// Gespeichert wird [name] als Text (`recipes.yield_unit`); neue Einheiten
+/// brauchen daher keine Schema-Änderung. Die Reihenfolge ist die Reihenfolge
+/// der Auswahl im Rezept-Editor.
 enum YieldUnit {
   portions('Portion', 'Portionen'),
   pieces('Stück', 'Stück'),
-  cakes('Kuchen', 'Kuchen');
+  cakes('Kuchen', 'Kuchen'),
+  bread('Brot', 'Brote'),
+  tray('Blech', 'Bleche');
 
   const YieldUnit(this.singular, this.plural);
 
   final String singular;
   final String plural;
 
+  /// Einheit zum gespeicherten Schlüssel; Unbekanntes wird zu Portionen.
   static YieldUnit fromKey(String? key) => YieldUnit.values.firstWhere(
     (unit) => unit.name == key,
     orElse: () => YieldUnit.portions,
   );
 
-  /// Text wie „4 Portionen“, „1 Portion“ oder „12 Stück“.
+  /// Text wie „4 Portionen“, „1 Portion“, „12 Stück“ oder „2 Bleche“.
   String format(int count) => '$count ${count == 1 ? singular : plural}';
+
+  /// Kurzform für enge Zeilen: „4 Port.“, sonst wie [format] („2 Bleche“).
+  String formatShort(int count) =>
+      this == YieldUnit.portions ? '$count Port.' : format(count);
 }
 
 /// Eine Zeile der Zutatenliste: entweder eine Zutat (z. B. „250 g Mehl“)

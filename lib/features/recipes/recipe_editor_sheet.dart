@@ -424,18 +424,9 @@ class _RecipeEditorState extends State<_RecipeEditor> {
               keyboardType: TextInputType.number,
               onChanged: (_) => _changed(),
             ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: SegmentedButton<YieldUnit>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final unit in YieldUnit.values)
-                    ButtonSegment(value: unit, label: Text(unit.plural)),
-                ],
-                selected: {_yieldUnit},
-                onSelectionChanged: (value) =>
-                    setState(() => _yieldUnit = value.first),
-              ),
+            YieldUnitPicker(
+              selected: _yieldUnit,
+              onChanged: (unit) => setState(() => _yieldUnit = unit),
             ),
           ],
         ),
@@ -703,6 +694,41 @@ class _CoverPicker extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Auswahl der Einheit für „Ergibt“ als Reihe von Chips.
+///
+/// Fünf Einheiten passen nicht in ein Segment-Control; die Chips brechen bei
+/// schmalen Geräten und großer Schrift in die nächste Zeile um.
+class YieldUnitPicker extends StatelessWidget {
+  const YieldUnitPicker({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final YieldUnit selected;
+  final ValueChanged<YieldUnit> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          for (final unit in YieldUnit.values)
+            ChoiceChip(
+              key: ValueKey('yield-unit-${unit.name}'),
+              label: Text(unit.plural),
+              selected: unit == selected,
+              onSelected: (_) => onChanged(unit),
+            ),
+        ],
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:archive/archive_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foodlog/data/app_database.dart';
 import 'package:foodlog/data/backup_service.dart';
+import 'package:foodlog/data/models/recipe.dart';
 import 'package:foodlog/data/photo_files.dart';
 import 'package:foodlog/data/recipe_storage.dart';
 import 'package:foodlog/data/schema.dart';
@@ -145,6 +146,46 @@ void main() {
     // Arbeitsdateien sind aufgeräumt.
     expect(leftovers(), isEmpty);
   });
+
+  test(
+    'Ergibt-Einheiten Brot und Blech überstehen Backup und Wiederherstellen',
+    () async {
+      final recipes = storageFor(database);
+      await recipes.initialize();
+      recipes.saveRecipe(
+        recipe(
+          ['1 kg Mehl'],
+          id: 'brot',
+          title: 'Brot',
+          yieldUnit: YieldUnit.bread,
+        ),
+      );
+      recipes.saveRecipe(
+        recipe(
+          ['500 g Pflaumen'],
+          id: 'blech',
+          title: 'Pflaumenkuchen',
+          yieldCount: 1,
+          yieldUnit: YieldUnit.tray,
+        ),
+      );
+      final path = backup();
+      // Nach dem Backup ändert sich die Einheit.
+      recipes.saveRecipe(recipe(['1 kg Mehl'], id: 'brot', title: 'Brot'));
+
+      database = await service.restore(
+        service.read(path),
+        current: database,
+        settings: const {},
+      );
+      final restored = storageFor(database);
+      await restored.initialize();
+      expect(restored.getRecipe('brot')!.yieldUnit, YieldUnit.bread);
+      expect(restored.getRecipe('brot')!.yieldText, '2 Brote');
+      expect(restored.getRecipe('blech')!.yieldUnit, YieldUnit.tray);
+      expect(restored.getRecipe('blech')!.yieldText, '1 Blech');
+    },
+  );
 
   test('Vor dem Wiederherstellen entsteht eine Sicherheitskopie', () async {
     final contents = service.read(backup());

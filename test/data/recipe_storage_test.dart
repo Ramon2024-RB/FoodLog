@@ -189,4 +189,65 @@ void main() {
     expect(YieldUnit.portions.format(1), '1 Portion');
     expect(YieldUnit.pieces.format(12), '12 Stück');
   });
+
+  group('Ergibt-Einheiten', () {
+    test('Reihenfolge der Auswahl', () {
+      expect(YieldUnit.values.map((unit) => unit.plural), [
+        'Portionen',
+        'Stück',
+        'Kuchen',
+        'Brote',
+        'Bleche',
+      ]);
+    });
+
+    test('Singular und Plural', () {
+      expect(YieldUnit.bread.format(1), '1 Brot');
+      expect(YieldUnit.bread.format(3), '3 Brote');
+      expect(YieldUnit.tray.format(1), '1 Blech');
+      expect(YieldUnit.tray.format(2), '2 Bleche');
+      expect(YieldUnit.cakes.format(2), '2 Kuchen');
+      expect(YieldUnit.portions.format(4), '4 Portionen');
+    });
+
+    test('Kurzform für enge Zeilen', () {
+      expect(YieldUnit.portions.formatShort(4), '4 Port.');
+      expect(YieldUnit.bread.formatShort(1), '1 Brot');
+      expect(YieldUnit.tray.formatShort(2), '2 Bleche');
+      expect(YieldUnit.pieces.formatShort(12), '12 Stück');
+    });
+
+    test('Schlüssel werden gelesen, Unbekanntes wird zu Portionen', () {
+      expect(YieldUnit.fromKey('bread'), YieldUnit.bread);
+      expect(YieldUnit.fromKey('tray'), YieldUnit.tray);
+      for (final unit in YieldUnit.values) {
+        expect(YieldUnit.fromKey(unit.name), unit);
+      }
+      expect(YieldUnit.fromKey('Blech'), YieldUnit.portions);
+      expect(YieldUnit.fromKey(''), YieldUnit.portions);
+      expect(YieldUnit.fromKey(null), YieldUnit.portions);
+    });
+
+    test('jede Einheit übersteht Speichern und Laden', () {
+      for (final unit in YieldUnit.values) {
+        storage.saveRecipe(
+          Recipe(
+            id: 'unit-${unit.name}',
+            title: unit.plural,
+            description: '',
+            ingredients: const [IngredientEntry.item('500 g Mehl')],
+            steps: const [],
+            minutes: 0,
+            yieldCount: 2,
+            yieldUnit: unit,
+            folderIds: const [],
+            favorite: false,
+          ),
+        );
+      }
+      for (final unit in YieldUnit.values) {
+        expect(storage.getRecipe('unit-${unit.name}')!.yieldUnit, unit);
+      }
+    });
+  });
 }
