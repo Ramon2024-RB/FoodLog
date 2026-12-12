@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:foodlog/data/pantry_storage.dart';
 import 'package:foodlog/data/recipe_storage.dart';
 import 'package:foodlog/widgets/editor_sheet.dart';
 import 'package:foodlog/widgets/floating_tab_bar.dart';
@@ -257,5 +258,31 @@ void main() {
         ScrollViewKeyboardDismissBehavior.onDrag,
       );
     }
+  });
+
+  testWidgets('„Suche löschen“ lässt die Tastatur offen', (tester) async {
+    harness = AppHarness.create();
+    await tester.runAsync(() async {
+      await harness.database();
+      final pantry = PantryStorage();
+      await pantry.initialize();
+      pantry.save(pantryItem('Reis', 500, 'g'));
+    });
+    await harness.pump(tester);
+    await _openTab(tester, 'Vorrat');
+
+    final search = find.byType(EditableText).first;
+    await tester.tap(search);
+    await tester.enterText(search, 'Milch');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Suche löschen'));
+    await tester.pump();
+    expect(tester.widget<EditableText>(search).controller.text, isEmpty);
+    expect(tester.widget<EditableText>(search).focusNode.hasFocus, isTrue);
+
+    // Daneben tippen schließt sie.
+    await tester.tap(find.text('Vorrat').first);
+    await tester.pump();
+    expect(_anyTextFocused(tester), isFalse);
   });
 }

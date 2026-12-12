@@ -713,55 +713,58 @@ class _InputCard extends StatelessWidget {
               ),
             ),
           ),
-          ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) {
-              if (finishing) {
-                return Semantics(
-                  label: 'Sprache wird erkannt',
-                  child: SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: Center(
-                      child: SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: colors.primary,
+          // Zählt zum Textfeld: „Hinzufügen“ lässt die Tastatur offen.
+          TextFieldTapRegion(
+            child: ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) {
+                if (finishing) {
+                  return Semantics(
+                    label: 'Sprache wird erkannt',
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.primary,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              }
-              if (listening) {
-                return IconButton(
-                  tooltip: 'Spracheingabe beenden',
-                  onPressed: onMicrophone,
-                  style: IconButton.styleFrom(
-                    backgroundColor: colors.error,
-                    foregroundColor: colors.onError,
-                  ),
-                  icon: const Icon(Icons.mic_rounded),
-                );
-              }
-              if (controller.text.trim().isNotEmpty) {
-                return IconButton(
-                  tooltip: 'Hinzufügen',
-                  onPressed: onSubmit,
-                  icon: Icon(Icons.add_circle_rounded, color: colors.primary),
-                );
-              }
-              if (onMicrophone != null) {
-                return IconButton(
-                  tooltip: 'Spracheingabe',
-                  onPressed: onMicrophone,
-                  icon: Icon(Icons.mic_none_rounded, color: colors.primary),
-                );
-              }
-              return const SizedBox(width: 12);
-            },
+                  );
+                }
+                if (listening) {
+                  return IconButton(
+                    tooltip: 'Spracheingabe beenden',
+                    onPressed: onMicrophone,
+                    style: IconButton.styleFrom(
+                      backgroundColor: colors.error,
+                      foregroundColor: colors.onError,
+                    ),
+                    icon: const Icon(Icons.mic_rounded),
+                  );
+                }
+                if (controller.text.trim().isNotEmpty) {
+                  return IconButton(
+                    tooltip: 'Hinzufügen',
+                    onPressed: onSubmit,
+                    icon: Icon(Icons.add_circle_rounded, color: colors.primary),
+                  );
+                }
+                if (onMicrophone != null) {
+                  return IconButton(
+                    tooltip: 'Spracheingabe',
+                    onPressed: onMicrophone,
+                    icon: Icon(Icons.mic_none_rounded, color: colors.primary),
+                  );
+                }
+                return const SizedBox(width: 12);
+              },
+            ),
           ),
         ],
       ),

@@ -58,26 +58,29 @@ class SearchField extends StatelessWidget {
                 ),
               ),
             ),
-            ListenableBuilder(
-              listenable: controller,
-              builder: (context, _) {
-                if (controller.text.isEmpty) {
-                  return const SizedBox(width: 12);
-                }
+            // Zählt zum Textfeld: „Suche löschen“ lässt die Tastatur offen.
+            TextFieldTapRegion(
+              child: ListenableBuilder(
+                listenable: controller,
+                builder: (context, _) {
+                  if (controller.text.isEmpty) {
+                    return const SizedBox(width: 12);
+                  }
 
-                return IconButton(
-                  tooltip: 'Suche löschen',
-                  icon: Icon(
-                    Icons.cancel_rounded,
-                    size: 18,
-                    color: colors.inkSecondary,
-                  ),
-                  onPressed: () {
-                    controller.clear();
-                    onChanged('');
-                  },
-                );
-              },
+                  return IconButton(
+                    tooltip: 'Suche löschen',
+                    icon: Icon(
+                      Icons.cancel_rounded,
+                      size: 18,
+                      color: colors.inkSecondary,
+                    ),
+                    onPressed: () {
+                      controller.clear();
+                      onChanged('');
+                    },
+                  );
+                },
+              ),
             ),
           ],
         ),
