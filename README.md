@@ -45,7 +45,8 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
   („Immer im Haus“). Aufgebrauchter Grundvorrat kommt automatisch auf die
   Einkaufsliste.
 - **Einkaufsliste** nach Abteilungen, Eingabe wie „2 l Milch“, abgehakte
-  Artikel lassen sich in den Vorrat übernehmen.
+  Artikel lassen sich per Button direkt in den Vorrat übernehmen (mit
+  „Rückgängig“).
 - **Spracheingabe** in der Einkaufsliste: „Milch, 2 Eier und Tomaten“ wird in
   einzelne Artikel zerlegt und vor dem Übernehmen zur Auswahl gezeigt. Die
   Sprache wird ausschließlich auf dem Gerät erkannt.

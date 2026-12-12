@@ -241,11 +241,11 @@ void main() {
         (i) => i.name == 'Hackfleisch',
       );
 
-      final count = storage.transferCompletedToPantry(
+      final transfer = storage.transferCompletedToPantry(
         dates: {meat.id: PurchaseDate(DateKind.useBy, DateTime(2026, 12, 12))},
       );
 
-      expect(count, 2);
+      expect(transfer.count, 2);
       expect(storage.getItems().single.name, 'Brot');
       final items = {for (final i in pantry.getItems()) i.name: i};
       expect(items['Hackfleisch']!.dateKind, DateKind.useBy);
@@ -332,6 +332,48 @@ void main() {
       check('Reis');
       storage.transferCompletedToPantry();
       expect(pantry.getItems().single.quantity, 1500);
+    });
+
+    test('Rückgängig entfernt neue Einträge, setzt aufgefüllte zurück und '
+        'stellt die Liste wieder her', () {
+      final flour = pantryItem(
+        'Mehl',
+        100,
+        'g',
+        staple: true,
+        dateKind: DateKind.bestBefore,
+        date: DateTime(2026, 1, 1),
+      );
+      pantry.save(flour);
+      // Zwei erledigte Mehl-Artikel füllen denselben Vorratseintrag auf.
+      storage.add(name: 'Mehl', quantity: 500, unit: 'g');
+      check('Mehl');
+      storage.add(name: 'Mehl', quantity: 1, unit: 'kg');
+      storage.add(name: 'Nudeln', quantity: 500, unit: 'g');
+      storage.add(name: 'Brot', quantity: 1, unit: 'Stück');
+      for (final item in storage.getItems()) {
+        if (item.name != 'Brot') storage.setCompleted(item.id, true);
+      }
+      final before = storage.getItems();
+
+      final transfer = storage.transferCompletedToPantry();
+      expect(transfer.count, 3);
+      expect(pantry.getItems(), hasLength(2));
+      expect(
+        pantry.getItems().firstWhere((i) => i.name == 'Mehl').quantity,
+        1600,
+      );
+
+      storage.undoTransfer(transfer);
+      final restoredFlour = pantry.getItems().single;
+      expect(restoredFlour.id, flour.id);
+      expect(restoredFlour.quantity, 100);
+      expect(restoredFlour.expiryDate, DateTime(2026, 1, 1));
+      final items = storage.getItems();
+      expect(
+        {for (final i in items) i.id: i.completed},
+        {for (final i in before) i.id: i.completed},
+      );
     });
   });
 }

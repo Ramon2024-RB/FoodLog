@@ -640,6 +640,10 @@ Texterkennung und Zuordnung laufen ausschließlich auf dem Gerät. Kein Import �
   in den einklappbaren Abschnitt „Erledigt (n)“. Aktionen: „Bearbeiten“, „Abteilung ändern“, „Löschen“.
 - „Immer im Haus – fehlt“ (vor „Erledigt“): Grundvorrat mit Menge 0, Tonal-Button „Hinzufügen“. „Erledigte
   entfernen“ → Sheet „In den Vorrat übernehmen“ (frische Abteilungen fragen nach dem Datum) / „Nur entfernen“.
+- Sobald ein Artikel abgehakt ist (auch während der 1 s an seinem Platz): über „Erledigt“ volle Breite
+  Tonal-Button „In den Vorrat übernehmen (n)“ mit `kitchen_rounded`, n = alle abgehakten Artikel; gleicher
+  Ablauf wie im Sheet, Meldung „n Artikel in den Vorrat übernommen“ mit „Rückgängig“. Bei großer Schrift
+  ohne Icon, Rundung `m` statt Pille.
 - **Mikrofon:** `mic_none_rounded` (Label „Spracheingabe“), nur sichtbar, wenn Spracherkennung **auf dem Gerät**
   für Deutsch verfügbar ist, sonst ausgeblendet (nicht ausgegraut). Aufnahme: `mic_rounded` weiß auf
   Kreis `error`, Platzhalter „Ich höre zu …“, Live-Text im Feld. Darunter `bodySmall` `inkSecondary` „Sprich

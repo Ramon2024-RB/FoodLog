@@ -432,31 +432,40 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
           }),
         );
       case _ClearChoice.toPantry:
-        final fresh = completed
-            .where((item) => item.department.isFresh)
-            .toList();
-        final Map<String, PurchaseDate>? dates = fresh.isEmpty
-            ? const {}
-            : await askPurchaseDates(context, fresh);
-        if (dates == null || !mounted) return;
-        try {
-          final count = stores.shopping.transferCompletedToPantry(dates: dates);
-          refresh();
-          showMessage(
-            context,
-            count == 1
-                ? '1 Artikel in den Vorrat übernommen'
-                : '$count Artikel in den Vorrat übernommen',
-          );
-        } on Object catch (error) {
-          showFailure(
-            context,
-            'Die Artikel konnten nicht in den Vorrat übernommen werden. '
-            'Bitte versuche es noch einmal.',
-            error: error,
-          );
-        }
+        await _transferToPantry(completed);
     }
+  }
+
+  /// Übernimmt alle abgehakten Artikel in den Vorrat – auch die, die nach
+  /// dem Abhaken noch kurz an ihrem Platz stehen. Für frische Ware wird
+  /// vorher das Datum abgefragt; „Rückgängig“ stellt Liste und Vorrat wieder
+  /// her.
+  Future<void> _transferToPantry(List<ShoppingItem> completed) async {
+    final fresh = completed.where((item) => item.department.isFresh).toList();
+    final Map<String, PurchaseDate>? dates = fresh.isEmpty
+        ? const {}
+        : await askPurchaseDates(context, fresh);
+    if (dates == null || !mounted) return;
+    final PantryTransfer transfer;
+    try {
+      transfer = stores.shopping.transferCompletedToPantry(dates: dates);
+    } on Object catch (error) {
+      showFailure(
+        context,
+        'Die Artikel konnten nicht in den Vorrat übernommen werden. '
+        'Bitte versuche es noch einmal.',
+        error: error,
+      );
+      return;
+    }
+    refresh();
+    showUndoMessage(
+      context,
+      transfer.count == 1
+          ? '1 Artikel in den Vorrat übernommen'
+          : '${transfer.count} Artikel in den Vorrat übernommen',
+      onUndo: () => _run(() => stores.shopping.undoTransfer(transfer)),
+    );
   }
 
   Future<void> _deleteAll() async {
@@ -535,6 +544,8 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
     final done = _items
         .where((item) => item.completed && !_settling.containsKey(item.id))
         .toList();
+    // Wie beim Übernehmen zählen auch Artikel, die gerade abgehakt wurden.
+    final completedCount = _items.where((item) => item.completed).length;
 
     return [
       if (_spoken.isNotEmpty)
@@ -602,6 +613,13 @@ class _ShoppingPageState extends State<ShoppingPage> with DataPage {
           ],
         ),
       ],
+      if (completedCount > 0)
+        _TransferButton(
+          count: completedCount,
+          onPressed: () => _transferToPantry(
+            _items.where((item) => item.completed).toList(),
+          ),
+        ),
       if (done.isNotEmpty) ...[
         GroupSectionTitle(
           title: 'Erledigt (${done.length})',
@@ -903,6 +921,53 @@ class _SpokenPreview extends StatelessWidget {
   static String _label(ShoppingEntry entry) {
     final quantity = Quantities.formatStored(entry.quantity, entry.unit);
     return quantity.isEmpty ? entry.name : '$quantity ${entry.name}';
+  }
+}
+
+/// Button „In den Vorrat übernehmen“ über den erledigten Artikeln; die Zahl
+/// nennt alle abgehakten Artikel.
+class _TransferButton extends StatelessWidget {
+  const _TransferButton({required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    // Bei großer Schrift bricht der Text um: ohne Icon und mit Karten-
+    // Rundung statt Pillenform, damit der Button nicht zum Oval wird.
+    final stacked = useStackedLayout(context);
+    final style = tonalButtonStyle(context).copyWith(
+      minimumSize: const WidgetStatePropertyAll(Size.fromHeight(48)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      ),
+      shape: stacked
+          ? WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(FoodLogRadius.m),
+              ),
+            )
+          : null,
+    );
+    final label = Text(
+      'In den Vorrat übernehmen ($count)',
+      textAlign: TextAlign.center,
+      semanticsLabel: count == 1
+          ? '1 erledigten Artikel in den Vorrat übernehmen'
+          : '$count erledigte Artikel in den Vorrat übernehmen',
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      child: stacked
+          ? FilledButton(style: style, onPressed: onPressed, child: label)
+          : FilledButton.icon(
+              style: style,
+              onPressed: onPressed,
+              icon: const Icon(Icons.kitchen_rounded),
+              label: label,
+            ),
+    );
   }
 }
 

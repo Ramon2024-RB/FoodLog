@@ -32,6 +32,29 @@ class ShoppingChange {
   final ShoppingItem? before;
 }
 
+/// Ergebnis von „In den Vorrat übernehmen“; enthält alles für
+/// „Rückgängig“.
+class PantryTransfer {
+  const PantryTransfer({required this.items, required this.pantryChanges});
+
+  /// Übernommene Artikel der Einkaufsliste (vor dem Entfernen).
+  final List<ShoppingItem> items;
+
+  /// Änderungen am Vorrat in der Reihenfolge des Übernehmens.
+  final List<PantryChange> pantryChanges;
+
+  int get count => items.length;
+}
+
+/// Eine Änderung am Vorrat, die sich rückgängig machen lässt: [before] ist
+/// der vorherige Stand des Artikels oder `null`, wenn er neu angelegt wurde.
+class PantryChange {
+  const PantryChange(this.id, this.before);
+
+  final String id;
+  final PantryItem? before;
+}
+
 /// Einkaufsliste.
 class ShoppingStorage {
   ShoppingStorage({DatabaseOpener? opener})
@@ -434,12 +457,15 @@ class ShoppingStorage {
   /// Grundvorrat-Artikel und gleichnamige Artikel ohne Datum werden
   /// aufgefüllt; alles andere wird als eigener Eintrag angelegt, damit
   /// unterschiedliche Haltbarkeiten getrennt bleiben.
-  int transferCompletedToPantry({Map<String, PurchaseDate> dates = const {}}) {
+  PantryTransfer transferCompletedToPantry({
+    Map<String, PurchaseDate> dates = const {},
+  }) {
     return _app.transaction(() {
       final database = _app.db;
       final completed = readAll(database)
           .where((item) => item.completed)
           .toList();
+      final pantryChanges = <PantryChange>[];
       final now = DateTime.now();
       for (final item in completed) {
         final purchase = dates[item.id] ?? PurchaseDate.none;
@@ -465,6 +491,7 @@ class ShoppingStorage {
             target.unit,
             key,
           )!;
+          pantryChanges.add(PantryChange(target.id, target));
           PantryStorage.write(
             database,
             target.copyWith(
@@ -479,10 +506,12 @@ class ShoppingStorage {
             ),
           );
         } else {
+          final id = const Uuid().v4();
+          pantryChanges.add(PantryChange(id, null));
           PantryStorage.write(
             database,
             PantryItem(
-              id: const Uuid().v4(),
+              id: id,
               name: item.name,
               quantity: quantity,
               unit: unit,
@@ -500,7 +529,29 @@ class ShoppingStorage {
         }
         database.execute('DELETE FROM shopping_items WHERE id = ?', [item.id]);
       }
-      return completed.length;
+      return PantryTransfer(items: completed, pantryChanges: pantryChanges);
+    });
+  }
+
+  /// Macht „In den Vorrat übernehmen“ rückgängig: Neue Vorratseinträge
+  /// werden entfernt, aufgefüllte erhalten ihren vorherigen Stand, und die
+  /// Artikel stehen wieder abgehakt auf der Liste.
+  void undoTransfer(PantryTransfer transfer) {
+    _app.transaction(() {
+      final database = _app.db;
+      for (final change in transfer.pantryChanges.reversed) {
+        final before = change.before;
+        if (before == null) {
+          database.execute('DELETE FROM pantry_items WHERE id = ?', [
+            change.id,
+          ]);
+        } else {
+          PantryStorage.write(database, before);
+        }
+      }
+      for (final item in transfer.items) {
+        write(database, item);
+      }
     });
   }
 }
