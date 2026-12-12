@@ -92,6 +92,8 @@ class PlanSlotRow extends StatelessWidget {
         showChevron: false,
         onTap: onAdd,
         semanticLabel: '${slot.label}, nichts geplant',
+        // Bei großer Schrift passt „Planen“ nicht mehr neben den Titel.
+        stackTrailing: true,
         trailing: FilledButton.icon(
           style: tonalButtonStyle(context, compact: true),
           onPressed: onAdd,

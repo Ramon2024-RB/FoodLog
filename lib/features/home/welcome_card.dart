@@ -163,7 +163,7 @@ class _Head extends StatelessWidget {
   }
 }
 
-/// Drei Fortschritts-Segmente und „1 von 3“.
+/// Drei Fortschritts-Segmente und „1 von 3“ (bei großer Schrift darüber).
 class _Progress extends StatelessWidget {
   const _Progress({required this.done, required this.total});
 
@@ -173,39 +173,44 @@ class _Progress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = FoodLogColors.of(context);
+    final bar = Row(
+      children: [
+        for (var i = 0; i < total; i++) ...[
+          if (i > 0) const SizedBox(width: 6),
+          Expanded(
+            child: Container(
+              height: 6,
+              decoration: BoxDecoration(
+                color: i < done ? colors.herb : colors.line,
+                borderRadius: BorderRadius.circular(FoodLogRadius.pill),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+    final count = Text(
+      '$done von $total',
+      style: Theme.of(context).textTheme.labelMedium
+          ?.copyWith(color: colors.inkSecondary),
+    );
 
     return Semantics(
       container: true,
       label: '$done von $total Schritten erledigt',
       excludeSemantics: true,
-      child: Row(
-        children: [
-          Expanded(
-            child: Row(
+      child: useStackedLayout(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [count, const SizedBox(height: 8), bar],
+            )
+          : Row(
               children: [
-                for (var i = 0; i < total; i++) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                    child: Container(
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: i < done ? colors.herb : colors.line,
-                        borderRadius: BorderRadius.circular(FoodLogRadius.pill),
-                      ),
-                    ),
-                  ),
-                ],
+                Expanded(child: bar),
+                const SizedBox(width: 12),
+                count,
               ],
             ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            '$done von $total',
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: colors.inkSecondary),
-          ),
-        ],
-      ),
     );
   }
 }

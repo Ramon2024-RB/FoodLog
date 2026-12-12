@@ -36,16 +36,16 @@ Recipe _curry() => Recipe(
   favorite: false,
 );
 
-Future<void> _seed(AppHarness harness) async {
+Future<void> _seed(AppHarness harness, {bool plan = true}) async {
   await harness.database();
   final recipes = RecipeStorage();
   final pantry = PantryStorage();
   final shopping = ShoppingStorage();
-  final plan = MealPlanStorage();
+  final mealPlan = MealPlanStorage();
   await recipes.initialize();
   await pantry.initialize();
   await shopping.initialize();
-  await plan.initialize();
+  await mealPlan.initialize();
   final recipe = _curry();
   recipes.saveRecipe(recipe);
   final today = ShelfLife.dateOnly(DateTime.now());
@@ -60,7 +60,28 @@ Future<void> _seed(AppHarness harness) async {
   );
   pantry.save(pantryItem('Kokosmilch', 400, 'ml'));
   shopping.add(name: 'Milch', quantity: 1, unit: 'l');
-  plan.assignRecipe(today, MealSlot.dinner, recipe, 2);
+  final bought = shopping.add(name: 'Butter', quantity: 1, unit: 'Packung');
+  shopping.setCompleted(bought!.id, true);
+  if (plan) mealPlan.assignRecipe(today, MealSlot.dinner, recipe, 2);
+}
+
+/// Größte Schriftstufe der Bedienungshilfen auf dem iPhone.
+const _largestTextScale = 3.1;
+
+/// Scrollt [scrollable] bis zum Ende und prüft nach jedem Schritt, dass
+/// nichts überläuft.
+Future<void> _scrollWithoutOverflow(
+  WidgetTester tester,
+  Finder scrollable,
+) async {
+  expect(tester.takeException(), isNull);
+  for (var i = 0; i < 30; i++) {
+    final position = tester.state<ScrollableState>(scrollable).position;
+    if (position.pixels >= position.maxScrollExtent) break;
+    await tester.drag(scrollable, const Offset(0, -300));
+    await AppHarness.settle(tester);
+    expect(tester.takeException(), isNull);
+  }
 }
 
 void main() {
@@ -420,5 +441,65 @@ void main() {
       expect(tester.takeException(), isNull);
     }
     expect(Theme.of(tester.element(bar)).brightness, Brightness.dark);
+  });
+  testWidgets('Größte Schrift: Willkommenskarte ohne Überlauf', (tester) async {
+    harness = AppHarness.create();
+    await tester.runAsync(harness.database);
+    await harness.pump(tester, textScale: _largestTextScale);
+
+    expect(find.text('Willkommen in deiner Küche'), findsOneWidget);
+    // „0 von 3“ steht über den Fortschritts-Segmenten statt daneben.
+    expect(find.text('0 von 3'), findsOneWidget);
+    // „Planen“ rutscht unter den Titel der freien Mahlzeit.
+    await tester.scrollUntilVisible(find.text('Wochenplan'), 200);
+    expect(
+      tester.getTopLeft(find.text('Planen').first).dy,
+      greaterThan(tester.getBottomLeft(find.text('Noch frei').first).dy),
+    );
+    await _scrollWithoutOverflow(tester, find.byType(Scrollable).first);
+  });
+
+  for (final (name, plan) in [('frei', false), ('geplant', true)]) {
+    testWidgets('Größte Schrift: Hero-Karte ($name) ohne Überlauf', (
+      tester,
+    ) async {
+      harness = AppHarness.create();
+      await tester.runAsync(() async {
+        await _seed(harness, plan: plan);
+        await harness.settings.hideGettingStarted();
+      });
+      await harness.pump(tester, textScale: _largestTextScale);
+
+      expect(find.text('Willkommen in deiner Küche'), findsNothing);
+      if (!plan) expect(find.text('Was kochen wir heute?'), findsOneWidget);
+      await _scrollWithoutOverflow(tester, find.byType(Scrollable).first);
+    });
+  }
+
+  testWidgets('Größte Schrift: Hauptbildschirme ohne Überlauf', (tester) async {
+    harness = AppHarness.create();
+    await tester.runAsync(() => _seed(harness));
+    await harness.pump(tester, textScale: _largestTextScale);
+
+    final bar = find.byType(FloatingTabBar);
+    for (final label in _tabs) {
+      await tester.tap(find.descendant(of: bar, matching: find.text(label)));
+      await AppHarness.settle(tester);
+      await _scrollWithoutOverflow(tester, find.byType(Scrollable).first);
+    }
+
+    await tester.tap(find.descendant(of: bar, matching: find.text('Einkauf')));
+    await AppHarness.settle(tester);
+    expect(
+      find.textContaining('In den Vorrat übernehmen', skipOffstage: false),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.descendant(of: bar, matching: find.text('Rezepte')));
+    await AppHarness.settle(tester);
+    await tester.tap(find.text('Gemüsecurry').first);
+    await AppHarness.settle(tester);
+    expect(find.text('Kochmodus starten'), findsWidgets);
+    await _scrollWithoutOverflow(tester, find.byType(Scrollable).first);
   });
 }
