@@ -71,17 +71,86 @@ class PlanShoppingLine {
   );
 }
 
-class _Sum {
-  _Sum(this.name, this.key, this.unit);
+/// Summe einer Zutat in der Grundeinheit; Menge 0 = ohne Mengenangabe.
+class IngredientSum {
+  IngredientSum(this.name, this.key, this.unit, {this.negligible = false});
 
   final String name;
   final String key;
   final String unit;
   double quantity = 0;
+
+  /// `true`, wenn die Zutat nur als Kleinstmenge vorkommt (Prise,
+  /// „nach Geschmack“).
+  bool negligible;
 }
 
 abstract final class PlanShopping {
   static const double _epsilon = 0.00001;
+
+  /// Fasst Zutaten zusammen: gleiche Zutaten mit umrechenbarer Einheit
+  /// werden in der Grundeinheit summiert. Zutaten ohne Menge oder als
+  /// Kleinstmenge erscheinen nur, wenn sie sonst nirgends vorkommen; Wasser
+  /// erscheint gar nicht.
+  static List<IngredientSum> sumRequirements(
+    Iterable<Requirement> requirements,
+  ) {
+    final sums = <String, IngredientSum>{};
+    for (final requirement in requirements) {
+      final key = requirement.key;
+      if (key.isEmpty ||
+          IngredientMatcher.isAlwaysAvailable(requirement.name)) {
+        continue;
+      }
+      final amount = requirement.amount;
+      if (amount == null || requirement.negligible) {
+        // Ohne Menge nur aufnehmen, wenn die Zutat noch gar nicht dabei ist.
+        final placeholder = sums['$key|'];
+        if (placeholder != null) {
+          placeholder.negligible =
+              placeholder.negligible && requirement.negligible;
+        } else if (!sums.values.any((sum) => sum.key == key)) {
+          sums['$key|'] = IngredientSum(
+            requirement.name,
+            key,
+            Units.piece,
+            negligible: requirement.negligible,
+          );
+        }
+        continue;
+      }
+      final base = IngredientMatcher.shoppingQuantity(
+        amount.maximum,
+        requirement.unit,
+        key,
+      );
+      // An eine vorhandene Summe mit umrechenbarer Einheit anhängen.
+      IngredientSum? target;
+      for (final sum in sums.values) {
+        if (sum.key != key || sum.quantity <= 0) continue;
+        if (IngredientConversions.convert(1, base.unit, sum.unit, key) !=
+            null) {
+          target = sum;
+          break;
+        }
+      }
+      if (target == null) {
+        final placeholder = sums.remove('$key|');
+        target = sums['$key|${base.unit}'] = IngredientSum(
+          placeholder?.name ?? requirement.name,
+          key,
+          base.unit,
+        );
+      }
+      target.quantity += IngredientConversions.convert(
+        base.value,
+        base.unit,
+        target.unit,
+        key,
+      )!;
+    }
+    return sums.values.toList();
+  }
 
   /// Zutaten aller noch nicht gekochten Rezept-Einträge in [entries].
   ///
@@ -100,62 +169,19 @@ abstract final class PlanShopping {
     DateTime? today,
   }) {
     final day = ShelfLife.dateOnly(today ?? DateTime.now());
-    final sums = <String, _Sum>{};
-    for (final entry in entries) {
-      if (entry.cooked || entry.recipeId == null) continue;
-      final recipe = recipes[entry.recipeId];
-      if (recipe == null) continue;
-      for (final requirement in IngredientMatcher.requirements(
-        recipe,
-        entry.servings,
-      )) {
-        final key = requirement.key;
-        if (key.isEmpty ||
-            IngredientMatcher.isAlwaysAvailable(requirement.name)) {
-          continue;
-        }
-        final amount = requirement.amount;
-        if (amount == null || requirement.negligible) {
-          // Ohne Menge nur aufnehmen, wenn die Zutat noch gar nicht dabei ist.
-          if (!sums.values.any((sum) => sum.key == key)) {
-            sums['$key|'] = _Sum(requirement.name, key, Units.piece);
-          }
-          continue;
-        }
-        final base = IngredientMatcher.shoppingQuantity(
-          amount.maximum,
-          requirement.unit,
-          key,
-        );
-        // An eine vorhandene Summe mit umrechenbarer Einheit anhängen.
-        _Sum? target;
-        for (final sum in sums.values) {
-          if (sum.key != key || sum.quantity <= 0) continue;
-          if (IngredientConversions.convert(1, base.unit, sum.unit, key) !=
-              null) {
-            target = sum;
-            break;
-          }
-        }
-        if (target == null) {
-          final placeholder = sums.remove('$key|');
-          target = sums['$key|${base.unit}'] = _Sum(
-            placeholder?.name ?? requirement.name,
-            key,
-            base.unit,
-          );
-        }
-        target.quantity += IngredientConversions.convert(
-          base.value,
-          base.unit,
-          target.unit,
-          key,
-        )!;
-      }
-    }
+    final sums = sumRequirements([
+      for (final entry in entries)
+        if (!entry.cooked &&
+            entry.recipeId != null &&
+            recipes[entry.recipeId] != null)
+          ...IngredientMatcher.requirements(
+            recipes[entry.recipeId]!,
+            entry.servings,
+          ),
+    ]);
 
     final lines = <PlanShoppingLine>[];
-    for (final sum in sums.values) {
+    for (final sum in sums) {
       final sameName = pantry
           .where((item) => IngredientMatcher.sameIngredient(item, sum.key))
           .toList();

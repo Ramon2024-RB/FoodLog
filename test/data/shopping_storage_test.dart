@@ -160,6 +160,64 @@ void main() {
     expect(storage.getItems().single.quantity, 1000);
   });
 
+  test('addAll addiert zu offenen Artikeln statt sie zu verdoppeln', () {
+    storage.add(name: 'Mehl', quantity: 1, unit: 'kg');
+    storage.add(name: 'Milch', quantity: 0.5, unit: 'l');
+    storage.add(name: 'Petersilie', quantity: 0, unit: 'Stück');
+    storage.add(name: 'Eier', quantity: 6, unit: 'Stück');
+    storage.setCompleted(
+      storage.getItems().firstWhere((item) => item.name == 'Eier').id,
+      true,
+    );
+    storage.addAll([
+      ShoppingNeed(name: 'Mehl', quantity: 500, unit: 'g', placeholder: false),
+      ShoppingNeed(
+        name: 'Milch',
+        quantity: 250,
+        unit: 'ml',
+        placeholder: false,
+      ),
+      ShoppingNeed(
+        name: 'Petersilie',
+        quantity: 0,
+        unit: 'Stück',
+        placeholder: true,
+      ),
+      ShoppingNeed(
+        name: 'Eier',
+        quantity: 2,
+        unit: 'Stück',
+        placeholder: false,
+      ),
+      ShoppingNeed(name: 'Salz', quantity: 0, unit: 'Stück', placeholder: true),
+    ]);
+    final open = storage.getItems().where((item) => !item.completed).toList();
+    final byName = {for (final item in open) item.name: item};
+    // Je Artikel nur ein offener Eintrag; Mengen in der Grundeinheit summiert.
+    expect(open, hasLength(5));
+    expect(byName['Mehl']!.quantity, 1500);
+    expect(byName['Mehl']!.unit, 'g');
+    expect(byName['Milch']!.quantity, 750);
+    expect(byName['Petersilie']!.hasQuantity, isFalse);
+    // Erledigte Eier werden nicht aufgefüllt, sondern neu angelegt.
+    expect(byName['Eier']!.quantity, 2);
+    expect(byName['Salz']!.hasQuantity, isFalse);
+  });
+
+  test('addAll ergänzt einen Artikel ohne Menge um die Menge', () {
+    storage.add(name: 'Zwiebeln', quantity: 0, unit: 'Stück');
+    storage.addAll([
+      ShoppingNeed(
+        name: 'Zwiebel',
+        quantity: 2,
+        unit: 'Stück',
+        placeholder: false,
+      ),
+    ]);
+    final item = storage.getItems().single;
+    expect(item.quantity, 2);
+  });
+
   group('Gekauftes in den Vorrat übernehmen', () {
     late PantryStorage pantry;
 

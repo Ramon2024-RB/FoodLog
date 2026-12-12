@@ -375,12 +375,20 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
     }
     final base = _baseYield(recipe);
     var index = 0;
-    final link = match.missing > 0
-        ? GroupLinkRow(
-            label: 'Fehlendes auf die Einkaufsliste',
-            onTap: () => addMissingToShopping(context, stores, match),
-          )
-        : null;
+    // Link-Zeilen am Ende der letzten Zutatengruppe: „Fehlendes“ nur, wenn
+    // etwas fehlt; „Alle Zutaten“ immer.
+    final links = [
+      if (match.missing > 0)
+        GroupLinkRow(
+          label: 'Fehlendes auf die Einkaufsliste',
+          onTap: () => addMissingToShopping(context, stores, match),
+        ),
+      GroupLinkRow(
+        label: 'Alle Zutaten auf die Einkaufsliste',
+        onTap: () =>
+            addAllIngredientsToShopping(context, stores, recipe, servings),
+      ),
+    ];
     return [
       for (final (groupIndex, group) in groups.indexed) ...[
         GroupSectionTitle(title: group.title ?? 'Zutaten'),
@@ -394,8 +402,8 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> with DataPage {
                     ? match.ingredients[index++].state
                     : null,
               ),
-            // Die Link-Zeile schließt die letzte Zutatengruppe ab.
-            if (groupIndex == groups.length - 1) ?link,
+            // Die Link-Zeilen schließen die letzte Zutatengruppe ab.
+            if (groupIndex == groups.length - 1) ...links,
           ],
         ),
       ],

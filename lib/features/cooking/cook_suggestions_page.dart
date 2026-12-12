@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app_scope.dart';
+import '../../app/app_tab.dart';
 import '../../app/theme/foodlog_colors.dart';
-import '../../data/models/pantry_item.dart';
 import '../../data/models/recipe.dart';
+import '../../domain/cook_suggestions.dart';
 import '../../domain/ingredient_matcher.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/empty_state.dart';
@@ -15,20 +17,23 @@ import '../common/stores.dart';
 import '../recipes/recipe_actions.dart';
 import '../shopping/missing_items.dart';
 
-/// Metazeile eines Kochvorschlags: „Alles da“ oder „Fehlt: Sahne, Lauch“.
+/// Metazeile eines Kochvorschlags: „Alles da“, „Fehlt: Sahne, Lauch“ oder
+/// bei mehr als [CookSuggestions.almostLimit] fehlenden Zutaten
+/// „4 Zutaten fehlen“.
 String cookableMeta(RecipeMatch match) {
   if (match.missing == 0) return 'Alles da';
+  if (match.missing > CookSuggestions.almostLimit) {
+    return '${match.missing} Zutaten fehlen';
+  }
   final names = [for (final item in match.canShop) item.requirement.name];
   return 'Fehlt: ${names.join(', ')}';
 }
 
-/// „Was kann ich kochen?“: Rezepte, für die alles da ist, und solche, bei
-/// denen höchstens zwei Zutaten fehlen. Der Abgleich liest nur.
+/// „Was kann ich kochen?“: Rezepte, für die alles da ist, solche, bei denen
+/// höchstens zwei Zutaten fehlen, und eingeklappt alle, für die mehr fehlt.
+/// Der Abgleich liest nur.
 class CookSuggestionsPage extends StatefulWidget {
   const CookSuggestionsPage({super.key});
-
-  /// Höchstzahl fehlender Zutaten für „Fast alles da“.
-  static const int almostLimit = 2;
 
   @override
   State<CookSuggestionsPage> createState() => _CookSuggestionsPageState();
@@ -36,47 +41,34 @@ class CookSuggestionsPage extends StatefulWidget {
 
 class _CookSuggestionsPageState extends State<CookSuggestionsPage>
     with DataPage {
-  List<Recipe> _recipes = [];
-  List<PantryItem> _pantry = [];
+  CookSuggestions _suggestions = const CookSuggestions(
+    ready: [],
+    almost: [],
+    more: [],
+  );
+  bool _hasPantry = false;
   Map<String, RecipePhoto> _covers = {};
+
+  /// Ob „Dafür fehlt mehr“ aufgeklappt ist; `null` = Standard (nur
+  /// aufgeklappt, wenn es keine besseren Treffer gibt).
+  bool? _showMore;
 
   @override
   void readData() {
-    _recipes = stores.recipes.getRecipes();
-    _pantry = stores.pantry.getItems();
+    final pantry = stores.pantry.getItems();
+    _hasPantry = pantry.isNotEmpty;
+    _suggestions = CookSuggestions.of(stores.recipes.getRecipes(), pantry);
     _covers = stores.recipes.coverPhotos();
   }
 
-  List<RecipeMatch> _matches() {
-    final matches = [
-      for (final recipe in _recipes)
-        IngredientMatcher.match(
-          recipe,
-          _pantry,
-          recipe.yieldCount > 0 ? recipe.yieldCount : 1,
-        ),
-    ].where((match) => match.ingredients.isNotEmpty && match.verify == 0);
-    return matches.toList()..sort((a, b) {
-      final byMissing = a.missing.compareTo(b.missing);
-      if (byMissing != 0) return byMissing;
-      return a.recipe.title.toLowerCase().compareTo(
-        b.recipe.title.toLowerCase(),
-      );
-    });
+  void _openPantry() {
+    final scope = AppScope.of(context);
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    scope.openTab(AppTab.pantry);
   }
 
   @override
   Widget build(BuildContext context) {
-    final matches = _matches();
-    final ready = matches.where((match) => match.missing == 0).toList();
-    final almost = matches
-        .where(
-          (match) =>
-              match.missing > 0 &&
-              match.missing <= CookSuggestionsPage.almostLimit,
-        )
-        .toList();
-
     return LargeTitleScaffold(
       title: 'Was kann ich kochen?',
       leading: const BackButton(),
@@ -93,40 +85,67 @@ class _CookSuggestionsPageState extends State<CookSuggestionsPage>
               onRetry: retry,
             ),
           )
-        else if (ready.isEmpty && almost.isEmpty)
+        else if (!_hasPantry)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: EmptyState(
+              icon: Icons.kitchen_rounded,
+              title: 'Noch kein Vorrat',
+              text:
+                  'Erfasse deinen Vorrat, dann siehst du hier, was du kochen '
+                  'kannst.',
+              actions: [
+                FilledButton(
+                  onPressed: _openPantry,
+                  child: const Text('Zum Vorrat'),
+                ),
+              ],
+            ),
+          )
+        else if (_suggestions.isEmpty)
           const SliverFillRemaining(
             hasScrollBody: false,
             child: EmptyState(
               icon: Icons.soup_kitchen_rounded,
               title: 'Gerade passt kein Rezept',
               text:
-                  'Mit deinem Vorrat passt gerade kein Rezept. Erfasse mehr '
-                  'Vorrat oder lege Rezepte an.',
+                  'Lege Rezepte mit Zutaten an oder prüfe Mengen und Daten '
+                  'in deinem Vorrat.',
             ),
           )
         else
-          SliverList.list(
-            children: [
-              if (ready.isNotEmpty) ...[
-                const GroupSectionTitle(title: 'Alles da'),
-                SuggestionGroup(
-                  matches: ready,
-                  covers: _covers,
-                  stores: stores,
-                ),
-              ],
-              if (almost.isNotEmpty) ...[
-                const GroupSectionTitle(title: 'Fast alles da'),
-                SuggestionGroup(
-                  matches: almost,
-                  covers: _covers,
-                  stores: stores,
-                ),
-              ],
-            ],
-          ),
+          SliverList.list(children: _groups()),
       ],
     );
+  }
+
+  List<Widget> _groups() {
+    final CookSuggestions(:ready, :almost, :more) = _suggestions;
+    final showMore = _showMore ?? (ready.isEmpty && almost.isEmpty);
+    return [
+      if (ready.isNotEmpty) ...[
+        const GroupSectionTitle(title: 'Alles da'),
+        SuggestionGroup(matches: ready, covers: _covers, stores: stores),
+      ],
+      if (almost.isNotEmpty) ...[
+        const GroupSectionTitle(title: 'Fast alles da'),
+        SuggestionGroup(matches: almost, covers: _covers, stores: stores),
+      ],
+      if (more.isNotEmpty) ...[
+        GroupSectionTitle(
+          title: 'Dafür fehlt mehr (${more.length})',
+          trailing: IconButton(
+            tooltip: showMore ? 'Einklappen' : 'Aufklappen',
+            onPressed: () => setState(() => _showMore = !showMore),
+            icon: Icon(
+              showMore ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+            ),
+          ),
+        ),
+        if (showMore)
+          SuggestionGroup(matches: more, covers: _covers, stores: stores),
+      ],
+    ];
   }
 }
 

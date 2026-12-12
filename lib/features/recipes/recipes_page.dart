@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
 import '../../data/models/recipe.dart';
+import '../../domain/cook_suggestions.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/feedback.dart';
@@ -9,6 +10,7 @@ import '../../widgets/large_title_scaffold.dart';
 import '../../widgets/search_field.dart';
 import '../../widgets/surface_group.dart';
 import '../common/data_page.dart';
+import '../cooking/cook_suggestions_page.dart';
 import 'folder_page.dart';
 import 'recipe_actions.dart';
 import 'recipe_editor_sheet.dart';
@@ -30,6 +32,8 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
   List<Recipe> _recipes = [];
   List<RecipeFolder> _folders = [];
   Map<String, RecipePhoto> _covers = {};
+  bool _hasPantry = false;
+  CookSuggestions? _suggestions;
 
   static const int _recentCount = 5;
 
@@ -38,6 +42,11 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
     _recipes = stores.recipes.getRecipes();
     _folders = stores.recipes.getFolders();
     _covers = stores.recipes.coverPhotos();
+    final pantry = stores.pantry.getItems();
+    _hasPantry = pantry.isNotEmpty;
+    _suggestions = _recipes.isEmpty || !_hasPantry
+        ? null
+        : CookSuggestions.of(_recipes, pantry);
   }
 
   @override
@@ -67,6 +76,33 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
     Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => FolderPage(filter: filter)));
+  }
+
+  void _openSuggestions() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const CookSuggestionsPage()),
+    );
+  }
+
+  /// Untertitel des Einstiegs „Was kann ich kochen?“.
+  String _suggestionsSubtitle() {
+    final suggestions = _suggestions;
+    if (!_hasPantry || suggestions == null) {
+      return 'Erfasse deinen Vorrat, dann siehst du es hier.';
+    }
+    final ready = suggestions.ready.length;
+    if (ready > 0) {
+      return ready == 1
+          ? '1 Rezept mit allem da'
+          : '$ready Rezepte mit allem da';
+    }
+    final almost = suggestions.almost.length;
+    if (almost > 0) {
+      return almost == 1
+          ? 'Bei 1 Rezept fehlt nur wenig'
+          : 'Bei $almost Rezepten fehlt nur wenig';
+    }
+    return 'Sieh nach, was dir noch fehlt';
   }
 
   Future<void> _newRecipe() async {
@@ -144,6 +180,20 @@ class _RecipesPageState extends State<RecipesPage> with DataPage {
     final recent = _recent();
     return [
       search,
+      // Einstieg zu den Kochvorschlägen, nur wenn es Rezepte gibt.
+      if (_recipes.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        SurfaceGroup(
+          children: [
+            GroupRow(
+              icon: Icons.eco_rounded,
+              title: 'Was kann ich kochen?',
+              subtitle: _suggestionsSubtitle(),
+              onTap: _openSuggestions,
+            ),
+          ],
+        ),
+      ],
       const GroupSectionTitle(title: 'Ordner'),
       SurfaceGroup(
         children: [
