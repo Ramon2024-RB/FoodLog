@@ -383,8 +383,25 @@ anzeigen“ → Tab Vorrat. Leer: Abschnitt ausblenden.
 #### 3.1.5 Was kann ich heute kochen?
 
 Bis 3 Rezeptzeilen, Metazeile „Alles da“ (`herb`) bzw. „Fehlt: Sahne“ (`inkSecondary`). Link-Zeile „Alle
-anzeigen“ → Unterseite „Was kann ich kochen?“ mit Abschnitten „Alles da“ und „Fast alles da“ (bis 2 fehlende
-Zutaten), je Zeile Tonal-Button „Fehlendes auf die Einkaufsliste“.
+anzeigen“ → Unterseite „Was kann ich kochen?“ (3.1.5a).
+
+#### 3.1.5a Unterseite „Was kann ich kochen?“
+
+Erreichbar von Heute („Alle anzeigen“, „Was fehlt?“) und vom Tab Rezepte (3.3). Abgleich für „Ergibt“ des
+Rezepts (`CookSuggestions` in `lib/domain/cook_suggestions.dart`); Rezepte ohne Zutaten oder mit „bitte prüfen“
+fehlen. Drei Abschnitte, je sortiert nach Anzahl fehlender Zutaten, dann Titel:
+
+| Abschnitt | Inhalt | Metazeile | Darstellung |
+|---|---|---|---|
+| „Alles da“ | nichts fehlt | „Alles da“ (`herb`) | immer offen |
+| „Fast alles da“ | 1–2 fehlende Zutaten (`almostLimit`) | „Fehlt: Sahne, Lauch“ (`inkSecondary`) | immer offen |
+| „Dafür fehlt mehr (n)“ | mehr als 2 fehlende Zutaten | „4 Zutaten fehlen“ (`inkSecondary`) | ganz unten; eingeklappt, solange es Treffer in den beiden oberen Abschnitten gibt, sonst offen. Rechts im Abschnittstitel `expand_more_rounded`/`expand_less_rounded` (Tooltip „Aufklappen“/„Einklappen“) wie „Erledigt (n)“ im Einkauf |
+
+Jede Zeile mit fehlenden Zutaten hat darunter den Tonal-Button „Fehlendes auf die Einkaufsliste“ (Vorschau mit
+Haken). Leer: ohne Vorrat `EmptyState` `kitchen_rounded` „Noch kein Vorrat“ – „Erfasse deinen Vorrat, dann siehst
+du hier, was du kochen kannst.“ mit Primär-Button „Zum Vorrat“ (schließt die Unterseite, wechselt zum Tab Vorrat);
+mit Vorrat, aber ohne abgleichbares Rezept `soup_kitchen_rounded` „Gerade passt kein Rezept“ – „Lege Rezepte mit
+Zutaten an oder prüfe Mengen und Daten in deinem Vorrat.“
 
 Leer immer als `EmptyCard` mit `IconTile` 44 `IconTileTone.herb` (`eco_rounded`):
 
@@ -439,6 +456,11 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
 ### 3.3 Rezepte
 
 - Großer Titel „Rezepte“, runder Hinzufügen-Button („Neues Rezept“), Suchfeld „Rezepte oder Zutaten suchen“.
+- **Einstieg „Was kann ich kochen?“** direkt unter dem Suchfeld (12 Abstand): eigene Gruppe mit einer
+  `GroupRow` (`IconTile` `eco_rounded`, `primarySoft`/`onPrimarySoft`, Chevron) → Unterseite 3.1.5a. Untertitel:
+  „3 Rezepte mit allem da“ (bzw. „1 Rezept …“); sonst „Bei 2 Rezepten fehlt nur wenig“; sonst „Sieh nach, was dir
+  noch fehlt“; ohne Vorrat „Erfasse deinen Vorrat, dann siehst du es hier.“ Nur sichtbar, wenn es Rezepte gibt und
+  keine Suche läuft (bei Suche nur Trefferliste).
 - Abschnitt „Ordner“: „Alle Rezepte“ (Anzahl rechts), „Favoriten“, Ordner alphabetisch (`folder_rounded`,
   Anzahl), letzte Zeile „Neuer Ordner“ (`create_new_folder_rounded`) → Dialog mit Feld, „Abbrechen“/„Anlegen“.
 - Abschnitt „Zuletzt geändert“: 5 Rezeptzeilen. Bei Suche: nur Trefferliste (Titel und Zutaten).
@@ -463,7 +485,16 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
   in fester Spalte (30 %, `titleMedium`), Name `bodyLarge`, rechts Vorratsstatus: `check_circle_rounded`
   `herb` „vorrätig“, `error_outline_rounded` `warning` „zu wenig“, `radio_button_unchecked_rounded`
   `inkSecondary` „fehlt“, `help_outline_rounded` `inkSecondary` „bitte prüfen“ (Text als Semantics).
-  Darunter Link-Zeile „Fehlendes auf die Einkaufsliste“ → Vorschau-Sheet wie Wochenzutaten.
+  Die letzte Zutatengruppe schließt mit Link-Zeilen untereinander ab (kein zusätzlicher Button, keine Auswahl):
+  „Fehlendes auf die Einkaufsliste“ (nur wenn etwas fehlt) und „Alle Zutaten auf die Einkaufsliste“ (immer).
+  Beide öffnen das Vorschau-Sheet mit Haken wie Wochenzutaten:
+  - **Fehlendes:** Titel „Auf die Einkaufsliste“, nur fehlende Mengen; offene gleiche Artikel werden höchstens auf
+    die benötigte Menge erhöht (`ensureAtLeast`).
+  - **Alle Zutaten:** Titel „Alle Zutaten“, darüber Fußzeile „Für 4 Portionen“ (eingestellte Menge, Umrechnung
+    wie in der Zutatenliste), alle Zutaten unabhängig vom Vorrat, gleiche Zutaten zusammengefasst, Wasser entfällt.
+    Prise/„nach Geschmack“ vorab abgewählt mit Untertitel „Nach Geschmack“. Steht ein Artikel schon offen auf der
+    Liste, Untertitel „Steht schon drauf – Menge wird erhöht“: Die Menge wird **addiert** (`addAll`, Einheiten in
+    der Grundeinheit umgerechnet), kein doppelter Eintrag.
 - **Zubereitung:** nummerierte Schritte in einer Gruppe, Nummer im Kreis 28 `primarySoft`/`onPrimarySoft`
   (800), Text `bodyLarge`, Schrittfoto Radius 14 darunter.
 - **Notizen:** Karte `surface`, Innenabstand 16. Unten fixiert über Safe Area: Primär-Button „Kochmodus
