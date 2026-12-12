@@ -185,6 +185,8 @@ Kein `OutlinedButton`. Haptik: `selectionClick` beim Abhaken, `lightImpact` beim
   17/700, rechts „Speichern“ (700, deaktiviert solange Pflichtfelder fehlen; beim Speichern Spinner 18).
   Bei Änderungen fragen „Abbrechen“ und Herunterziehen nach: Dialog **„Änderungen verwerfen?“**, Buttons
   „Weiter bearbeiten“ / „Verwerfen“ (destruktiv). Ohne Änderungen schließt das Sheet sofort.
+  Kopf bei großer Schrift: Schrift höchstens 130 %, jede Aktion höchstens 30 % der Breite und
+  verkleinert sich (`FittedBox`), der Titel bleibt einzeilig und kürzt sich mit „…“ – nie Überlauf.
 - Auswahl-Sheets (Aktionen, Abteilung, Verschieben): `surfaceRaised`, Titel `headlineSmall`, Zeilen 56,
   gewählte Option mit `check_rounded` `primary`. Destruktive Aktion zuletzt, Text + Icon `error`.
 - Langes Drücken auf Zeilen öffnet das Aktions-Sheet (auf Detailseiten: `more_horiz_rounded`-Menü).
@@ -200,7 +202,30 @@ Kein `OutlinedButton`. Haptik: `selectionClick` beim Abhaken, `lightImpact` beim
 - Datum: Zeile mit Wert rechts, Tippen öffnet `showDatePicker` (Locale `de`), darüber Chips „+3 Tage“,
   „+1 Woche“, „+1 Monat“. Menge: Zahlenfeld (Komma) + Einheit als Auswahlzeile.
 - Chips (`ChoiceChip`): `pill`, Höhe 36, sonst `background` + Rand `line`, gewählt `primary`/`onPrimary`.
-  `Switch` in `primary`; `SegmentedButton` `pill`, gewählt `primarySoft`/`onPrimarySoft`.
+  `Switch` in `primary`.
+- **Segment-Auswahl** (`SegmentedChoice`, `segmented_choice.dart`): für 2–3 kurze Optionen. `pill`, Rand
+  `line`, Höhe ≥ 44, Beschriftung `bodyMedium` 700, gewählt `primarySoft`/`onPrimarySoft`. Jedes Segment ist
+  so breit wie seine Beschriftung, der Rest wird gleich verteilt. **Beschriftungen brechen nie um** und
+  werden nie getrennt: Kurzformen im Segment (z. B. „Verbrauch bis“), Zeilen und Hinweise darunter
+  dürfen ausschreiben („Verbrauchsdatum“). Passt die Zeile nicht (große Schrift, schmales Gerät),
+  stehen die Optionen untereinander mit Haken `check_rounded`. Mehr als drei Optionen: Chips mit
+  Umbruch (wie `YieldUnitPicker`). Kein `SegmentedButton` (gleich breite Segmente trennen lange Wörter).
+
+### 2.6a Tastatur
+
+- Die Tastatur geht so zu, wie man es aus iOS-Apps kennt – app-weit (`keyboard.dart`):
+  - **Tippen daneben** schließt sie (`KeyboardDismissal` im App-Builder); Taps auf Buttons und Zeilen
+    lösen trotzdem aus.
+  - **Ziehen** in Listen, Formularen und Sheets schließt sie (`FoodLogScrollBehavior`,
+    `keyboardDismissBehavior: onDrag`; im Editor-Sheet zusätzlich direkt gesetzt).
+  - **Eingabetaste:** einzeilige Felder mit Folgefeld „Weiter“ (`GroupTextField.nextFocus`), das letzte
+    bzw. einzige Feld „Fertig“ – Tastatur zu bzw. Aktion ausführen (Einkauf: Artikel hinzufügen, Fokus
+    bleibt). Mehrzeilige Felder (Zubereitung, Notizen) behalten den Zeilenumbruch.
+  - **Vor Auswahl-Sheets, Menüs und Datumswählern** schließt sie (`dismissKeyboard()`); nach dem
+    Schließen der Auswahl geht sie nicht wieder auf.
+- **Autofokus** nur, wo man sofort tippt und es ein zentrales Feld gibt: neuer Vorrat (Name), neues
+  Rezept (Titel), Textdialoge (Neuer Ordner, Freitext im Plan). Kein Autofokus beim Bearbeiten
+  (Rezept, Vorrat, Artikel) und nicht in Such-/Auswahl-Sheets („Rezept wählen“).
 
 ### 2.7 Leere Zustände
 
@@ -452,8 +477,9 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
   Menge und Lagerort („500 g · Kühlschrank“), rechts Status-Badge (Abschnitt 4).
 - Wischen von links: „Aufgebraucht“ (Fläche `herb`, Icon `check_rounded` und Text in `onHerb`). Grundvorrat: Menge 0 und automatisch auf die Einkaufsliste,
   SnackBar „Auf die Einkaufsliste gesetzt“ + „Rückgängig“. Wischen von rechts: Löschen.
-- **Vorratseintrag** (Editor-Sheet, Pflicht: Name): Name; Menge + Einheit; `SegmentedButton` „Haltbarkeit“
-  **Verbrauchsdatum | MHD | Keins** (Vorschlag aus der Abteilung); Datumszeile; Fußzeile je Auswahl
+- **Vorratseintrag** (Editor-Sheet, Pflicht: Name): Name; Menge + Einheit; Segment-Auswahl „Haltbarkeit“
+  **MHD | Verbrauch bis | Keins** (MHD als häufigster Fall zuerst; Vorschlag aus der Abteilung; Zeile
+  darunter und Hinweise schreiben „Verbrauchsdatum“ aus); Datumszeile; Fußzeile je Auswahl
   (Abschnitt 4); Abteilung; Lagerort; Schalter „Immer im Haus“ mit Fußzeile „Fehlt der Artikel, setzt
   FoodLog ihn auf die Einkaufsliste.“
 - Leer: `kitchen_rounded`, „Dein Vorrat ist leer“, „Erfasse, was du zu Hause hast. FoodLog erinnert dich,
