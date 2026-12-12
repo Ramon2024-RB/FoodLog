@@ -12,13 +12,14 @@ Die folgenden Neuerungen sind für die Zeit nach dem Release vorgesehen.
   zu und füllt den Rezept-Editor vor; gespeichert wird erst nach Prüfung durch die Person.
   Kein Import über Links von Rezeptseiten (bewusst ausgeschlossen, die App bleibt ohne
   Netzwerkzugriff).
+- **Kamera-Dokumentenscan für Rezepte** (Schritt 2)
+  Kochbuchseiten direkt mit der Kamera scannen (VisionKit-Dokumentenscanner mit
+  Kantenerkennung und Entzerrung, auch mehrere Seiten, bis zu 6 werden ausgewertet). Die
+  Seiten laufen durch dieselbe Texterkennung, Zeilenordnung und Zuordnung wie Bilder aus der
+  Fotomediathek (Quelle `RecipeImageSource.documentScan`).
 
 ## Update 1.1
 
-0. **Kamera-Dokumentenscan für Rezepte** (Schritt 2, höchste Priorität)
-   Kochbuchseiten direkt mit der Kamera scannen (VisionKit-Dokumentenscanner, auch mehrere
-   Seiten, mit Zuschnitt). Die Seiten laufen durch dieselbe Texterkennung, Zeilenordnung und
-   Zuordnung wie Bilder aus der Fotomediathek (weitere Quelle in `RecipeImageSource`).
 1. **Wochenplan direkt im Tab „Heute“**
    Prüfen, ob die Wochenansicht statt als eigene Seite direkt im Tab erscheinen soll.
 2. **Backformen umrechnen**

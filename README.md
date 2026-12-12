@@ -16,12 +16,15 @@ ausschließlich auf dem Gerät – ohne Konto, ohne Cloud, ohne Tracking.
   und Suche. „Ergibt“ in Portionen, Stück, Kuchen, Broten oder Blechen; Mengen werden
   küchentauglich umgerechnet. Die Detailseite zeigt je Zutat, ob sie vorrätig
   ist, und setzt Fehlendes nach einer Vorschau auf die Einkaufsliste.
-- **Rezept übernehmen** aus Foto oder Screenshot (bis zu 4 Bilder, z. B. ein
-  Rezept über zwei Screenshots) oder aus eingefügtem Text. Der Text wird
+- **Rezept übernehmen** per Kamera-Scan von Kochbuchseiten (Apples
+  Dokumentenscanner mit Zuschnitt, bis zu 6 Seiten), aus Foto oder Screenshot
+  (bis zu 4 Bilder, z. B. ein Rezept über zwei Screenshots) oder aus
+  eingefügtem Text. Der Text wird
   ausschließlich auf dem Gerät erkannt (Apple Vision); FoodLog ordnet Titel,
   Zutaten (mit Zwischenüberschriften), Schritte, „Ergibt“ und Zeit zu und
   öffnet den Rezept-Editor zur Prüfung. Unsichere Zeilen stehen unter „Nicht
-  zugeordnet“. Bilder werden danach gelöscht; kein Import über Links.
+  zugeordnet“. Bilder und Scans werden danach gelöscht; kein Import über
+  Links.
 - **Kochmodus** im Vollbild: ein Schritt pro Seite, Bildschirm bleibt an,
   Zutaten in der gewählten Menge, Timer aus Zeitangaben im Text (mehrere
   parallel, mit lokaler Mitteilung bei Ablauf), am Ende „Fertig gekocht“ mit
@@ -97,6 +100,14 @@ Der native Teil liegt in `ios/Runner/`:
   Tabellen, Absätze) bildet `lib/domain/text_layout.dart`, die Zuordnung zu
   den Rezeptfeldern `lib/domain/recipe_text_parser.dart`. Ohne Kanal (z. B.
   Android) wird „Aus Foto oder Screenshot“ ausgeblendet.
+- `DocumentScanner.swift`: Methoden `scanAvailability` und `scanDocument` im
+  selben Kanal. Zeigt `VNDocumentCameraViewController` über dem
+  Flutter-ViewController, schreibt höchstens 6 Seiten einzeln als JPEG
+  (`completeFileProtection`) in den temporären Ordner und liefert
+  `{paths, pageCount}`; Abbrechen liefert `nil`, verweigerte Kamera den Code
+  `camera_denied`. Ohne Dokumentenscanner (z. B. Simulator) wird
+  „Kochbuchseite scannen“ ausgeblendet. Begrenzung und Dateinamen
+  (`DocumentScanPages`) sind in `RunnerTests` getestet.
 
 Neue Schemaversionen müssen in `ShoppingListWriter.schemaVersion` und bei
 geänderten Tabellen auch im Swift-Code nachgezogen werden.
@@ -125,6 +136,15 @@ geänderten Tabellen auch im Swift-Code nachgezogen werden.
    Editor mit Hinweis „Automatisch erkannt – bitte prüfen.“, Zutaten und
    Schritte in richtiger Reihenfolge, nichts gespeichert bis „Speichern“.
    Ein Bild ohne Text ergibt „Auf dem Bild wurde kein Text erkannt.“
+9. Rezepte → „+“ → „Kochbuchseite scannen“ im Flugmodus: Kameradialog beim
+   ersten Mal (Text nennt Rezeptfotos und Kochbuchseiten), eine Seite und
+   zwei Seiten scannen, „Sichern“. Erwartet: Editor vorbefüllt, Reihenfolge
+   der Seiten stimmt, zweispaltige Seite richtig gelesen. Abbrechen im
+   Scanner ändert nichts und zeigt keine Meldung. 8 Seiten scannen → Hinweis
+   „Ausgewertet wurden die ersten 6 von 8 Seiten.“ Im Foto-Sheet des Editors
+   „Erstes Bild der Übernahme“ wählen → erste Seite wird Rezeptfoto. Kamera
+   in den Einstellungen verbieten → Hinweis statt Scanner. Nach dem Schließen
+   des Editors liegen keine `foodlog-scan-*.jpg` mehr im Ordner `tmp` der App.
 
 ## Projektstruktur
 

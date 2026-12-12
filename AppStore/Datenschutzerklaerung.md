@@ -16,7 +16,7 @@ Der Anbieter von FoodLog hat keinen Zugriff auf diese Daten. Sie werden nicht an
 
 Wenn du einem Rezept ein Foto hinzufügst, greift FoodLog nur in diesem Moment auf die Kamera oder auf das von dir ausgewählte Foto zu. Das Foto wird als Kopie im Speicherbereich der App abgelegt. Auf deine übrige Fotomediathek greift FoodLog nicht zu.
 
-Möchtest du ein Rezept aus Fotos oder Screenshots übernehmen, erkennt FoodLog den Text darauf ausschließlich auf deinem Gerät; Bilder und Text werden nicht übertragen. Die Bilder werden nur dafür kurz zwischengespeichert und danach gelöscht. Gespeichert wird nur das Rezept, das du nach der Prüfung sicherst, und ein Bild nur, wenn du es ausdrücklich als Rezeptfoto wählst.
+Möchtest du ein Rezept aus Fotos oder Screenshots übernehmen oder Rezeptseiten aus einem Kochbuch mit der Kamera scannen, erkennt FoodLog den Text darauf ausschließlich auf deinem Gerät; Bilder, Scans und Text werden nicht übertragen. Die Kamera nutzt FoodLog dafür nur, solange du selbst scannst. Bilder und gescannte Seiten werden nur dafür kurz zwischengespeichert und danach gelöscht. Gespeichert wird nur das Rezept, das du nach der Prüfung sicherst, und ein Bild nur, wenn du es ausdrücklich als Rezeptfoto wählst.
 
 ## Mikrofon und Spracherkennung
 

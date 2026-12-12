@@ -473,8 +473,9 @@ Tipp entfernt (Leisten-Icon und Zeile „Wochenplan“).
   „Ordner …“ öffnet ein Sheet „Ordner“ mit Mehrfachauswahl (Haken `check_rounded` `primary` rechts, Tippen
   schaltet um) und Primär-Button „Fertig“; Wegwischen ändert nichts.
 - Leer: `menu_book_rounded`, „Noch keine Rezepte“, „Sammle deine Lieblingsgerichte an einem Ort.“, Primär
-  „Rezept anlegen“, darunter (8 Abstand) Text-Buttons „Aus Foto oder Screenshot“ (`photo_library_rounded`, nur
-  mit Texterkennung) und „Text einfügen“ (`content_paste_rounded`).
+  „Rezept anlegen“, darunter (8 Abstand) Text-Buttons „Kochbuchseite scannen“ (`document_scanner_rounded`,
+  nur mit Dokumentenscanner), „Aus Foto oder Screenshot“ (`photo_library_rounded`, nur mit Texterkennung)
+  und „Text einfügen“ (`content_paste_rounded`).
 
 ### 3.4 Rezeptdetail und Rezepteditor
 
@@ -519,13 +520,26 @@ hinzufügen“, „Ordner …“, „Gekocht“, Trenner, „Rezept löschen“ 
    Umsortieren per Ziehgriff `drag_handle_rounded` rechts, Löschen per Wischen.
 5. „Zubereitung“: mehrzeiliges Feld je Schritt, „Schritt hinzufügen“, Schrittfoto optional. 6. „Notizen“.
 
-### 3.4a Rezept übernehmen (Foto, Screenshot, Text)
+### 3.4a Rezept übernehmen (Scan, Foto, Screenshot, Text)
 
 Texterkennung und Zuordnung laufen ausschließlich auf dem Gerät. Kein Import über Links.
-- **Auswahl-Sheet „Rezept hinzufügen“** (`showOptionsSheet`): „Neues Rezept“ (`edit_note_rounded`) → Editor;
+- **Auswahl-Sheet „Rezept hinzufügen“** (`showOptionsSheet`): ganz oben „Kochbuchseite scannen“
+  (`document_scanner_rounded`, Untertitel „Mit der Kamera, auch mehrere Seiten“) – nur sichtbar, wenn
+  Texterkennung und Dokumentenscanner verfügbar sind (nicht im Simulator, nicht auf Android);
+  „Neues Rezept“ (`edit_note_rounded`) → Editor;
   „Aus Foto oder Screenshot“ (`photo_library_rounded`, Untertitel „Bis zu 4 Bilder, Text wird auf dem iPhone
   erkannt“) – nur sichtbar, wenn die Texterkennung verfügbar ist (iOS; Android blendet sie aus); „Text
   einfügen“ (`content_paste_rounded`, Untertitel „z. B. aus einer Nachricht oder Notiz“).
+- **Kochbuchseite scannen:** Apples Dokumentenscanner (`VNDocumentCameraViewController`, Vollbild über der
+  App) mit automatischer Kantenerkennung, Entzerrung, mehreren Seiten und „Sichern“. Reihenfolge der Seiten =
+  Reihenfolge im Rezept; ausgewertet werden höchstens 6 Seiten. Bei mehr Seiten steht im Hinweis der
+  Prüfansicht zusätzlich „Ausgewertet wurden die ersten 6 von 8 Seiten.“ Die Seiten sind bereits gerade;
+  die Spaltenerkennung bleibt aktiv. Danach wie bei Fotos: Dialog „Text wird erkannt …“, Prüfansicht.
+  Abbrechen im Scanner: keine Meldung, nichts ändert sich. Kein Text: „Auf der Seite wurde kein Text erkannt.“
+  (mehrere: „Auf den Seiten …“). Fehler: „Der Scan konnte nicht übernommen werden. Bitte versuche es noch
+  einmal.“ bzw. bei der Erkennung „… oder scanne die Seite erneut.“ Kamera verboten: SnackBar „Erlaube
+  FoodLog in den Einstellungen den Zugriff auf die Kamera, um Kochbuchseiten zu scannen.“ Die Seiten liegen
+  nur als temporäre Dateien vor und werden nach dem Schließen des Editors gelöscht.
 - **Aus Foto oder Screenshot:** Fotomediathek mit Mehrfachauswahl (bis 4, Reihenfolge der Auswahl = Reihenfolge
   im Rezept, z. B. ein Rezept über zwei Screenshots). Während der Erkennung Dialog mit Spinner „Text wird erkannt
   …“ (nicht wegtippbar). Kein Text: SnackBar „Auf dem Bild wurde kein Text erkannt.“ (mehrere Bilder: „Auf den
@@ -546,7 +560,7 @@ Texterkennung und Zuordnung laufen ausschließlich auf dem Gerät. Kein Import �
   Zeile, um sie als Zutat, Schritt oder Notiz zu übernehmen. Nicht übernommene Zeilen werden nicht
   gespeichert.“ Entscheidung: eigene Zuordnung statt „als letzter Schritt anhängen“, weil unsichere Zeilen
   meist Schlagworte, Zutaten aus Tabellen oder Hinweise sind und als Schritt im Kochmodus stören würden.
-- **Rezeptfoto aus der Übernahme:** Nur auf ausdrücklichen Wunsch. Im Foto-Sheet des Editors steht zusätzlich
+- **Rezeptfoto aus der Übernahme:** Nur auf ausdrücklichen Wunsch (auch beim Scan: erste Seite). Im Foto-Sheet des Editors steht zusätzlich
   „Erstes Bild der Übernahme“ (`image_rounded`); es wird dann wie jedes Foto als Kopie gespeichert.
 
 ### 3.5 Vorrat
