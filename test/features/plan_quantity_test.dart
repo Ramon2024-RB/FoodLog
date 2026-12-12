@@ -55,6 +55,16 @@ void main() {
     await AppHarness.settle(tester);
     expect(find.text('Menge ändern'), findsOneWidget);
     expect(find.text('Portionen ändern'), findsNothing);
+    // Waage statt Personen: passt zu jeder Einheit.
+    final action = find.ancestor(
+      of: find.text('Menge ändern'),
+      matching: find.byType(ListTile),
+    );
+    expect(
+      find.descendant(of: action, matching: find.byIcon(Icons.scale_rounded)),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.people_rounded), findsNothing);
 
     await tester.tap(find.text('Menge ändern'));
     await AppHarness.settle(tester);

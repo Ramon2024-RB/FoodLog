@@ -208,7 +208,7 @@ Future<void> showPlanEntryActions(
         const SheetOption(
           value: _EntryAction.servings,
           label: 'Menge ändern',
-          icon: Icons.people_rounded,
+          icon: Icons.scale_rounded,
         ),
       const SheetOption(
         value: _EntryAction.move,
