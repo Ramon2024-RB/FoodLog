@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/theme/foodlog_colors.dart';
 import 'dialogs.dart';
+import 'keyboard_done_bar.dart';
 import 'nav_bar.dart';
 
 /// Öffnet ein Editor-Sheet in voller Höhe. Liefert `true`, wenn
@@ -267,9 +268,23 @@ class GroupTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Ziffernblöcke haben keine Eingabetaste: „Fertig“ steht dann in einer
+    // Leiste über der Tastatur.
+    final doneBar = KeyboardDoneBar.needsDoneBar(keyboardType);
+    return KeyboardDoneBar(
+      focusNode: focusNode,
+      enabled: doneBar,
+      builder: (context, node) => _field(context, node, doneBar: doneBar),
+    );
+  }
+
+  Widget _field(BuildContext context, FocusNode node, {required bool doneBar}) {
     return TextField(
       controller: controller,
-      focusNode: focusNode,
+      focusNode: node,
+      scrollPadding: doneBar
+          ? KeyboardDoneBar.scrollPadding
+          : const EdgeInsets.all(20),
       onChanged: onChanged,
       onSubmitted: onSubmitted,
       autofocus: autofocus,

@@ -120,7 +120,8 @@ Tabs: Heute `today_rounded`, Rezepte `menu_book_rounded`, Vorrat `kitchen_rounde
 `push_pin_rounded`, Wochenplan `calendar_month_rounded`, Kochmodus `play_arrow_rounded`, Timer `timer_rounded`,
 Gekocht `check_rounded`, Abhaken `radio_button_unchecked_rounded`/`check_circle_rounded`, Mikrofon
 `mic_none_rounded`/`mic_rounded`, Zeit `schedule_rounded`, Backup `inventory_2_rounded`, Einstellungen
-`settings_rounded`, Löschen `delete_outline_rounded`, Mehr-Menü `more_horiz_rounded`.
+`settings_rounded`, Löschen `delete_outline_rounded`, Mehr-Menü `more_horiz_rounded`, Menge/„Menge ändern“
+`scale_rounded` (Waage, passt zu jeder Einheit; nicht `people_rounded`).
 
 ## 2. Komponenten
 
@@ -223,6 +224,15 @@ Kein `OutlinedButton`. Haptik: `selectionClick` beim Abhaken, `lightImpact` beim
     bleibt). Mehrzeilige Felder (Zubereitung, Notizen) behalten den Zeilenumbruch.
   - **Vor Auswahl-Sheets, Menüs und Datumswählern** schließt sie (`dismissKeyboard()`); nach dem
     Schließen der Auswahl geht sie nicht wieder auf.
+  - **Leiste „Fertig“ über dem Ziffernblock** (`keyboard_done_bar.dart`): Zahlenfelder ohne Eingabetaste
+    (Menge, Zubereitungszeit, Ergibt; `TextInputType.number`/Dezimal, Telefon) bekommen sie automatisch über
+    `GroupTextField`. Sie liegt im obersten Overlay direkt über der Tastatur (`viewInsets`, auch in
+    Bottom-Sheets), nur solange das Feld fokussiert und die Tastatur sichtbar ist. Höhe 44 + Trennlinie
+    `line` oben, Fläche `background`, rechts Text-Button **„Fertig“** `primary` 700 (Tap-Fläche ≥ 44,
+    Schrift höchstens 130 %), schließt nur die Tastatur – auch wenn es ein Folgefeld gibt. Tippen auf die
+    Leiste daneben schließt nicht. Felder halten beim Einblenden 64 pt Abstand frei, damit die Leiste sie
+    nicht verdeckt. Einblenden 150 ms, bei „Bewegung reduzieren“ sofort. VoiceOver: Button „Fertig“,
+    Hinweis „Tastatur schließen“.
 - **Autofokus** nur, wo man sofort tippt und es ein zentrales Feld gibt: neuer Vorrat (Name), neues
   Rezept (Titel), Textdialoge (Neuer Ordner, Freitext im Plan). Kein Autofokus beim Bearbeiten
   (Rezept, Vorrat, Artikel) und nicht in Such-/Auswahl-Sheets („Rezept wählen“).
