@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../app/theme/foodlog_colors.dart';
 import '../../data/models/recipe.dart';
+import '../../domain/metric_conversion.dart';
+import '../../domain/recipe_language.dart';
 import '../../domain/recipe_text_parser.dart';
 import '../../widgets/dialogs.dart';
 import '../../widgets/editor_sheet.dart';
@@ -64,14 +66,35 @@ int _idCounter = 0;
 String _newId() =>
     '${DateTime.now().microsecondsSinceEpoch}${(_idCounter++).toString().padLeft(3, '0')}';
 
+/// Text einer übernommenen Zeile im Original und umgerechnet. Beim
+/// Umschalten wird nur eine Zeile getauscht, die noch unverändert ist.
+class _Variants {
+  const _Variants(this.original, this.metric);
+
+  final String original;
+  final String metric;
+
+  /// Tauscht [controller] auf die gewünschte Fassung, wenn er noch die
+  /// andere enthält.
+  void show(TextEditingController controller, {required bool metric}) {
+    final from = metric ? original : this.metric;
+    if (controller.text == from) {
+      controller.text = metric ? this.metric : original;
+    }
+  }
+}
+
 class _IngredientDraft {
-  _IngredientDraft(String text, {required this.isHeading})
+  _IngredientDraft(String text, {required this.isHeading, this.variants})
     : controller = TextEditingController(text: text);
 
   final String id = _newId();
   final TextEditingController controller;
   final FocusNode focusNode = FocusNode();
   final bool isHeading;
+
+  /// Original und umgerechnete Fassung einer übernommenen Zutat.
+  final _Variants? variants;
 
   void dispose() {
     controller.dispose();
@@ -88,12 +111,15 @@ class _IngredientDraft {
 }
 
 class _StepDraft {
-  _StepDraft(String text, {this.photo})
+  _StepDraft(String text, {this.photo, this.variants})
     : controller = TextEditingController(text: text);
 
   final String id = _newId();
   final TextEditingController controller;
   RecipePhoto? photo;
+
+  /// Original und umgerechnete Fassung eines übernommenen Schritts.
+  final _Variants? variants;
 }
 
 class _RecipeEditor extends StatefulWidget {
@@ -144,11 +170,24 @@ class _RecipeEditorState extends State<_RecipeEditor> {
   late final List<String> _unassigned = [...?widget.draft?.unassigned];
   bool _unassignedExpanded = true;
 
+  /// Übernommenes englisches Rezept, dessen Mengen sich umrechnen lassen.
+  late final bool _canConvert =
+      widget.draft != null && MetricConversion.changes(widget.draft!);
+
+  /// Mengen werden metrisch angezeigt (Standard nach der Übernahme).
+  bool _metric = true;
+
+  /// Notizen der Übernahme im Original und umgerechnet.
+  _Variants? _notesVariants;
+
   @override
   void initState() {
     super.initState();
     final recipe = widget.existing;
-    final draft = widget.draft;
+    final original = widget.draft;
+    final draft = original != null && _canConvert
+        ? MetricConversion.apply(original)
+        : original;
     final minutes = recipe?.minutes ?? draft?.minutes ?? 0;
     _title = TextEditingController(text: recipe?.title ?? draft?.title ?? '');
     _minutes = TextEditingController(text: minutes <= 0 ? '' : '$minutes');
@@ -164,11 +203,18 @@ class _RecipeEditorState extends State<_RecipeEditor> {
       if (recipe == null && widget.folderId != null) widget.folderId!,
     ];
     _ingredients = [
-      for (final entry
-          in recipe?.ingredients ??
-              draft?.ingredients ??
-              const <IngredientEntry>[])
-        _IngredientDraft(entry.text, isHeading: entry.isHeading),
+      for (final (index, entry)
+          in (recipe?.ingredients ??
+                  draft?.ingredients ??
+                  const <IngredientEntry>[])
+              .indexed)
+        _IngredientDraft(
+          entry.text,
+          isHeading: entry.isHeading,
+          variants: recipe == null && _canConvert
+              ? _Variants(original!.ingredients[index].text, entry.text)
+              : null,
+        ),
     ];
     if (_ingredients.isEmpty) {
       _ingredients.add(_IngredientDraft('', isHeading: false));
@@ -184,12 +230,33 @@ class _RecipeEditorState extends State<_RecipeEditor> {
         _StepDraft(
           text,
           photo: photos.where((photo) => photo.stepIndex == index).firstOrNull,
+          variants: recipe == null && _canConvert
+              ? _Variants(original!.steps[index], text)
+              : null,
         ),
     ];
+    if (recipe == null && _canConvert) {
+      _notesVariants = _Variants(original!.notes, draft!.notes);
+    }
     if (_steps.isEmpty) _steps.add(_StepDraft(''));
     // Ein übernommenes Rezept gilt von Anfang an als Änderung: Abbrechen
     // fragt nach, damit die Erkennung nicht versehentlich verloren geht.
     _initialState = draft == null ? _snapshot() : '';
+  }
+
+  /// Schaltet die übernommenen Mengen zwischen umgerechnet und Original
+  /// um. Zeilen, die schon bearbeitet wurden, bleiben, wie sie sind.
+  void _setMetric(bool metric) {
+    setState(() {
+      _metric = metric;
+      for (final item in _ingredients) {
+        item.variants?.show(item.controller, metric: metric);
+      }
+      for (final step in _steps) {
+        step.variants?.show(step.controller, metric: metric);
+      }
+      _notesVariants?.show(_notes, metric: metric);
+    });
   }
 
   @override
@@ -557,6 +624,22 @@ class _RecipeEditorState extends State<_RecipeEditor> {
           _ImportBanner(
             unassigned: _unassigned.length,
             notice: widget.importNotice,
+            details: [
+              if (widget.draft!.language == RecipeLanguage.english)
+                'Englisches Rezept erkannt.',
+              if (_canConvert)
+                _metric
+                    ? 'Mengen in g/ml umgerechnet.'
+                    : 'Mengen wie im Original.',
+            ],
+            actions: [
+              if (_canConvert)
+                _BannerSwitch(
+                  label: 'Mengen umrechnen',
+                  value: _metric,
+                  onChanged: _setMetric,
+                ),
+            ],
           ),
         const SizedBox(height: 8),
         _CoverPicker(
@@ -828,14 +911,26 @@ class _RecipeEditorState extends State<_RecipeEditor> {
 /// Ziel einer nicht zugeordneten Zeile.
 enum _LineTarget { ingredient, step, notes, discard }
 
-/// Hinweis oben im Editor nach einer automatischen Übernahme.
+/// Hinweis oben im Editor nach einer automatischen Übernahme. Unter dem
+/// Text ist Platz für Aktionen zur Übernahme (z. B. „Mengen umrechnen“).
 class _ImportBanner extends StatelessWidget {
-  const _ImportBanner({required this.unassigned, required this.notice});
+  const _ImportBanner({
+    required this.unassigned,
+    required this.notice,
+    this.details = const [],
+    this.actions = const [],
+  });
 
   final int unassigned;
 
   /// Zusätzlicher Hinweis der Übernahme oder `null`.
   final String? notice;
+
+  /// Weitere Hinweise zur Übernahme (Sprache, umgerechnete Mengen).
+  final List<String> details;
+
+  /// Aktionen unter dem Text, untereinander.
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -877,16 +972,63 @@ class _ImportBanner extends StatelessWidget {
                         color: colors.onPrimarySoft,
                       ),
                     ),
-                    for (final line in [?notice, ?detail])
+                    for (final line in [...details, ?notice, ?detail])
                       Text(
                         line,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colors.onPrimarySoft,
                         ),
                       ),
+                    if (actions.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      ...actions,
+                    ],
                   ],
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Schalter im Übernahme-Hinweis: Text links, Schalter rechts, die ganze
+/// Zeile ist tippbar und für VoiceOver ein Element.
+class _BannerSwitch extends StatelessWidget {
+  const _BannerSwitch({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FoodLogColors.of(context);
+    final theme = Theme.of(context);
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        borderRadius: BorderRadius.circular(FoodLogRadius.s),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: colors.onPrimarySoft,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Switch(value: value, onChanged: onChanged),
             ],
           ),
         ),

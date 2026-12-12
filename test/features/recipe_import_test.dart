@@ -28,6 +28,24 @@ Zubereitung
 3. Quark mit Schnittlauch verrühren und dazu servieren.
 ''';
 
+const String _englishRecipe = '''
+Buttermilk Pancakes
+Serves 4
+Ingredients
+1 1/2 cups all-purpose flour
+2 tbsp sugar
+1 1/4 cups buttermilk
+2 large eggs
+Directions
+1. Whisk everything together until just combined.
+2. Keep the pancakes warm in a 200°F oven.
+''';
+
+/// Text des Eingabefelds, das [text] enthält.
+bool _hasField(WidgetTester tester, String text) => tester
+    .widgetList<TextField>(find.byType(TextField))
+    .any((field) => field.controller?.text == text);
+
 Future<void> _openRecipes(WidgetTester tester) async {
   await tester.tap(
     find.descendant(
@@ -213,6 +231,120 @@ void main() {
       'Quark mit Schnittlauch verrühren und dazu '
       'servieren.',
     );
+  });
+
+  group('englisches Rezept', () {
+    Future<void> paste(WidgetTester tester, String text) async {
+      // Hohe Ansicht, damit alle Felder des Editors gebaut werden.
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _openAddOptions(tester);
+      await _choose(tester, 'Text einfügen');
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+      await tester.tap(find.text('Weiter'));
+      await AppHarness.settle(tester);
+    }
+
+    testWidgets('Mengen sind umgerechnet, der Hinweis nennt Sprache und '
+        'Umrechnung', (tester) async {
+      await start(tester);
+      await paste(tester, _englishRecipe);
+
+      expect(find.text('Englisches Rezept erkannt.'), findsOneWidget);
+      expect(find.text('Mengen in g/ml umgerechnet.'), findsOneWidget);
+      expect(find.text('Mengen umrechnen'), findsOneWidget);
+      expect(_hasField(tester, '180 g all-purpose flour'), isTrue);
+      expect(_hasField(tester, '2 EL sugar'), isTrue);
+      expect(_hasField(tester, '300 ml buttermilk'), isTrue);
+      expect(
+        _hasField(tester, 'Keep the pancakes warm in a 95 °C oven.'),
+        isTrue,
+      );
+
+      await tester.tap(find.text('Speichern'));
+      await AppHarness.settle(tester);
+      final recipe = (await _storedRecipes(tester)).single;
+      expect(recipe.yieldCount, 4);
+      expect(recipe.ingredientLines, [
+        '180 g all-purpose flour',
+        '2 EL sugar',
+        '300 ml buttermilk',
+        '2 large eggs',
+      ]);
+    });
+
+    testWidgets('„Mengen umrechnen“ aus zeigt die Original-Mengen, '
+        'bearbeitete Zeilen bleiben', (tester) async {
+      await start(tester);
+      await paste(tester, _englishRecipe);
+
+      final sugar = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.controller?.text == '2 EL sugar',
+      );
+      await tester.enterText(sugar, '2 EL brown sugar');
+      await tester.pump();
+
+      await tester.tap(find.text('Mengen umrechnen'));
+      await AppHarness.settle(tester);
+      expect(find.text('Mengen wie im Original.'), findsOneWidget);
+      expect(_hasField(tester, '1 1/2 cups all-purpose flour'), isTrue);
+      expect(_hasField(tester, '1 1/4 cups buttermilk'), isTrue);
+      expect(_hasField(tester, '2 EL brown sugar'), isTrue);
+      expect(
+        _hasField(tester, 'Keep the pancakes warm in a 200°F oven.'),
+        isTrue,
+      );
+
+      await tester.tap(find.text('Mengen umrechnen'));
+      await AppHarness.settle(tester);
+      expect(find.text('Mengen in g/ml umgerechnet.'), findsOneWidget);
+      expect(_hasField(tester, '180 g all-purpose flour'), isTrue);
+      expect(_hasField(tester, '2 EL brown sugar'), isTrue);
+
+      await tester.tap(find.text('Mengen umrechnen'));
+      await AppHarness.settle(tester);
+      await tester.tap(find.text('Speichern'));
+      await AppHarness.settle(tester);
+      expect((await _storedRecipes(tester)).single.ingredientLines, [
+        '1 1/2 cups all-purpose flour',
+        '2 EL brown sugar',
+        '1 1/4 cups buttermilk',
+        '2 large eggs',
+      ]);
+    });
+
+    testWidgets('deutsches Rezept: kein Sprachhinweis, kein Schalter', (
+      tester,
+    ) async {
+      await start(tester);
+      await paste(tester, _pastedRecipe);
+      expect(find.text('Automatisch erkannt – bitte prüfen.'), findsOneWidget);
+      expect(find.text('Englisches Rezept erkannt.'), findsNothing);
+      expect(find.text('Mengen umrechnen'), findsNothing);
+      expect(_hasField(tester, '600 g Kartoffeln'), isTrue);
+    });
+
+    testWidgets('britisches Rezept in Gramm: Sprachhinweis ohne Schalter', (
+      tester,
+    ) async {
+      await start(tester);
+      await paste(tester, '''
+Easy Flapjacks
+Makes 12
+Ingredients
+250g rolled oats
+125g butter
+125g light brown sugar
+Method
+Melt the butter with the sugar, stir in the oats and bake for 20 minutes.
+''');
+      expect(find.text('Englisches Rezept erkannt.'), findsOneWidget);
+      expect(find.text('Mengen umrechnen'), findsNothing);
+      expect(_hasField(tester, '250g rolled oats'), isTrue);
+    });
   });
 
   testWidgets('„Aus Zwischenablage einfügen“ übernimmt den Text', (
