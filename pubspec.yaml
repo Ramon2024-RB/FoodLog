@@ -43,6 +43,8 @@ dependencies:
   uuid: ^4.6.0
   sqlite3: ^3.7.1
   image_picker: ^1.2.4
+  file_picker: ^13.4.1
+  archive: ^4.5.2
 
 dev_dependencies:
   flutter_test:

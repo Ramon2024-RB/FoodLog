@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../backup/backup_page.dart';
 import '../cooking/cook_suggestions_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -11,6 +12,12 @@ class HomePage extends StatelessWidget {
       MaterialPageRoute<void>(
         builder: (_) => const CookSuggestionsPage(),
       ),
+    );
+  }
+
+  void _openBackup(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const BackupPage()),
     );
   }
 
@@ -92,6 +99,15 @@ class HomePage extends StatelessWidget {
             title: const Text('Einkaufsliste'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => context.go('/shopping'),
+          ),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.save_alt_outlined),
+            title: const Text('Datensicherung'),
+            subtitle: const Text('Backup erstellen oder einspielen'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openBackup(context),
           ),
         ),
       ],

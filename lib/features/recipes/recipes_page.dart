@@ -8,6 +8,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
+import 'recipe_photo_path.dart';
+
 class _IngredientEntry {
   _IngredientEntry(this.amount, this.unit, this.name);
   final String id =
@@ -139,9 +141,11 @@ class RecipeFolder {
 
 class RecipeStorage {
   sqlite.Database? _database;
+  String _documentsPath = '';
 
   Future<void> initialize() async {
     final directory = await getApplicationDocumentsDirectory();
+    _documentsPath = directory.path;
     final file = p.join(directory.path, 'foodlog_recipes.db');
 
     _database = sqlite.sqlite3.open(file);
@@ -314,7 +318,10 @@ class RecipeStorage {
           (row) => RecipePhoto(
             id: row['id'] as String,
             recipeId: row['recipe_id'] as String,
-            path: row['file_path'] as String,
+            path: resolveRecipePhotoPath(
+              row['file_path'] as String,
+              _documentsPath,
+            ),
             stepIndex: row['step_index'] as int?,
             position: row['position'] as int,
           ),
@@ -677,7 +684,7 @@ class _RecipesPageState extends State<RecipesPage> {
     );
     if (picked == null) return null;
     final directory = await getApplicationDocumentsDirectory();
-    final photosDir = Directory(p.join(directory.path, 'recipe_photos'));
+    final photosDir = Directory(p.join(directory.path, recipePhotoFolder));
     await photosDir.create(recursive: true);
     final extension = p.extension(picked.path).toLowerCase();
     final safeExtension =
