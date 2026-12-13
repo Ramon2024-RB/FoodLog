@@ -1,4 +1,4 @@
-package de.nicoalbert.foodlog
+package com.ramorift.foodlog
 
 import io.flutter.embedding.android.FlutterActivity
 
